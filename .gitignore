@@ -16,6 +16,8 @@ frontend/dist/
 # Temporary test outputs and images
 *.png
 !server/data/*.json
+server/data/drive_config.json
+server/data/local_submissions/
 !package.json
 !vercel.json
 !frontend/package.json

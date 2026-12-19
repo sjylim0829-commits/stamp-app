@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createSampleSignatureDataUrl } from '../utils/signaturePreset';
 import {
   Upload,
   Plus,
@@ -257,24 +258,28 @@ export default function TemplateEditor({ templates, onTemplateUpdated, apiBase =
 
     const sampleData = {};
     fields.forEach((f) => {
-      if (f.id === 'grade') sampleData[f.id] = '2';
+      if (f.field_type === 'signature' || f.color_tag === 'signature') {
+        sampleData[f.id] = createSampleSignatureDataUrl(f.signer_role || '서명');
+      } else if (f.id === 'grade') sampleData[f.id] = '2';
       else if (f.id === 'class_num') sampleData[f.id] = '3';
       else if (f.id === 'student_num') sampleData[f.id] = '14';
-      else if (f.id === 'student_name') sampleData[f.id] = '홍길동';
+      else if (f.id === 'student_name') sampleData[f.id] = '김서연';
       else if (f.id === 'address') sampleData[f.id] = '서울특별시 구로구 구로동 123';
-      else if (f.id === 'phone') sampleData[f.id] = '010-1234-5678';
+      else if (f.id === 'phone') sampleData[f.id] = '010-2345-6789';
       else if (f.id === 'start_month') sampleData[f.id] = '5';
-      else if (f.id === 'start_day') sampleData[f.id] = '1';
+      else if (f.id === 'start_day') sampleData[f.id] = '6';
       else if (f.id === 'end_month') sampleData[f.id] = '5';
-      else if (f.id === 'end_day') sampleData[f.id] = '4';
-      else if (f.id === 'days_count') sampleData[f.id] = '2';
-      else if (f.id === 'location') sampleData[f.id] = isOverseas ? '일본 오사카 및 교토 일대' : '제주특별자치도 일대';
+      else if (f.id === 'end_day') sampleData[f.id] = '8';
+      else if (f.id === 'days_count') sampleData[f.id] = '3';
+      else if (f.id === 'location') sampleData[f.id] = isOverseas ? '일본 교토·오사카 역사문화지구' : '경주 역사유적지구 일대';
       else if (f.id === 'study_plan') {
         sampleData[f.id] = '1. 주요 문화유적 및 자연생태 탐방\n2. 현지 체험 활동 및 일지 작성\n3. 견학 보고서 정리';
       } else if (f.id === 'submit_month') sampleData[f.id] = '4';
-      else if (f.id === 'submit_day') sampleData[f.id] = '25';
-      else if (f.id === 'student_name_sign' || f.id === 'sign_name') sampleData[f.id] = '홍길동';
-      else if (f.id === 'parent_name_sign') sampleData[f.id] = '홍판서';
+      else if (f.id === 'submit_day') sampleData[f.id] = '29';
+      else if (f.id === 'approval_month') sampleData[f.id] = '4';
+      else if (f.id === 'approval_day') sampleData[f.id] = '29';
+      else if (f.id === 'student_name_sign' || f.id === 'sign_name') sampleData[f.id] = '김서연';
+      else if (f.id === 'parent_name_sign' || f.id === 'guardian_name') sampleData[f.id] = '김민수';
       else if (f.id === 'absence_type') sampleData[f.id] = '질병';
       else if (f.id === 'reason_detail') sampleData[f.id] = '독감 및 고열로 인한 병원 치료';
       else if (f.id === 'proof_1') sampleData[f.id] = 'O';
@@ -284,7 +289,7 @@ export default function TemplateEditor({ templates, onTemplateUpdated, apiBase =
       else if (f.id === 'teacher_proof_check') sampleData[f.id] = '처방전 확인 완료';
       else if (f.id === 'teacher_confirm_month') sampleData[f.id] = '9';
       else if (f.id === 'teacher_confirm_day') sampleData[f.id] = '5';
-      else if (f.id === 'teacher_name') sampleData[f.id] = '김담임';
+      else if (f.id === 'teacher_name') sampleData[f.id] = '박지훈';
       else if (!f.handwriting_shading) {
         sampleData[f.id] = f.placeholder || f.label;
       }
@@ -555,7 +560,8 @@ export default function TemplateEditor({ templates, onTemplateUpdated, apiBase =
                 {/* 2. 필드 오버레이 박스 렌더링 */}
                 {fields.map((f, idx) => {
                   const isSelected = selectedFieldIdx === idx;
-                  const isGreen = f.color_tag === 'green' || f.handwriting_shading;
+                  const isSignature = f.field_type === 'signature' || f.color_tag === 'signature';
+                  const isGreen = !isSignature && (f.color_tag === 'green' || f.handwriting_shading);
                   const isYellow = f.color_tag === 'yellow';
 
                   const boxLeft = f.x * zoomScale;
@@ -563,9 +569,12 @@ export default function TemplateEditor({ templates, onTemplateUpdated, apiBase =
                   const boxWidth = Math.max(16, (f.width || 50) * zoomScale);
                   const boxHeight = Math.max(14, (f.height || (f.font_size || 11) + 6) * zoomScale);
 
-                  let bgHex = 'rgba(59, 130, 246, 0.25)';
+                  let bgHex = 'rgba(59, 130, 246, 0.22)';
                   let borderHex = '#2563eb';
-                  if (isGreen) {
+                  if (isSignature) {
+                    bgHex = 'rgba(13, 148, 136, 0.24)';
+                    borderHex = '#0d9488';
+                  } else if (isGreen) {
                     bgHex = 'rgba(16, 185, 129, 0.25)';
                     borderHex = '#059669';
                   } else if (isYellow) {
@@ -679,51 +688,63 @@ export default function TemplateEditor({ templates, onTemplateUpdated, apiBase =
                   </div>
                 </div>
 
-                {/* 좌표 (X, Y, Width, Height) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '12px', background: '#f8fafc', padding: '12px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                {/* 좌표 (X, Y, Width, Height, Font) */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px', marginBottom: '12px', background: '#f8fafc', padding: '12px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                   <div className="form-group">
-                    <label className="form-label" style={{ fontSize: '0.78rem', color: '#2563eb' }}>X 좌표 (pt)</label>
+                    <label className="form-label" style={{ fontSize: '0.76rem', color: '#2563eb' }}>X (pt)</label>
                     <input
                       type="number"
                       step="0.5"
                       className="form-input"
-                      style={{ padding: '6px 8px', fontSize: '0.85rem', fontWeight: '800', textAlign: 'center' }}
+                      style={{ padding: '6px 6px', fontSize: '0.84rem', fontWeight: '700', textAlign: 'center' }}
                       value={currentField.x || 0}
                       onChange={(e) => handleFieldChange(selectedFieldIdx, 'x', parseFloat(e.target.value) || 0)}
                     />
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label" style={{ fontSize: '0.78rem', color: '#2563eb' }}>Y 좌표 (pt)</label>
+                    <label className="form-label" style={{ fontSize: '0.76rem', color: '#2563eb' }}>Y (pt)</label>
                     <input
                       type="number"
                       step="0.5"
                       className="form-input"
-                      style={{ padding: '6px 8px', fontSize: '0.85rem', fontWeight: '800', textAlign: 'center' }}
+                      style={{ padding: '6px 6px', fontSize: '0.84rem', fontWeight: '700', textAlign: 'center' }}
                       value={currentField.y || 0}
                       onChange={(e) => handleFieldChange(selectedFieldIdx, 'y', parseFloat(e.target.value) || 0)}
                     />
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label" style={{ fontSize: '0.78rem' }}>너비 (Width)</label>
+                    <label className="form-label" style={{ fontSize: '0.76rem' }}>너비</label>
                     <input
                       type="number"
                       step="1"
                       className="form-input"
-                      style={{ padding: '6px 8px', fontSize: '0.85rem', textAlign: 'center' }}
+                      style={{ padding: '6px 6px', fontSize: '0.84rem', textAlign: 'center' }}
                       value={currentField.width || 50}
                       onChange={(e) => handleFieldChange(selectedFieldIdx, 'width', parseFloat(e.target.value) || 0)}
                     />
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label" style={{ fontSize: '0.78rem' }}>글자 크기</label>
+                    <label className="form-label" style={{ fontSize: '0.76rem' }}>높이</label>
+                    <input
+                      type="number"
+                      step="1"
+                      className="form-input"
+                      style={{ padding: '6px 6px', fontSize: '0.84rem', textAlign: 'center' }}
+                      value={currentField.height || 18}
+                      onChange={(e) => handleFieldChange(selectedFieldIdx, 'height', parseFloat(e.target.value) || 0)}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label" style={{ fontSize: '0.76rem' }}>크기</label>
                     <input
                       type="number"
                       step="0.5"
                       className="form-input"
-                      style={{ padding: '6px 8px', fontSize: '0.85rem', textAlign: 'center' }}
+                      style={{ padding: '6px 6px', fontSize: '0.84rem', textAlign: 'center' }}
                       value={currentField.font_size || 11}
                       onChange={(e) => handleFieldChange(selectedFieldIdx, 'font_size', parseFloat(e.target.value) || 0)}
                     />
@@ -738,11 +759,22 @@ export default function TemplateEditor({ templates, onTemplateUpdated, apiBase =
                       className="form-input"
                       style={{ padding: '8px 10px', fontSize: '0.85rem' }}
                       value={currentField.color_tag || 'blue'}
-                      onChange={(e) => handleFieldChange(selectedFieldIdx, 'color_tag', e.target.value)}
+                      onChange={(e) => {
+                        const nextTag = e.target.value;
+                        const updated = [...fields];
+                        updated[selectedFieldIdx] = {
+                          ...updated[selectedFieldIdx],
+                          color_tag: nextTag,
+                          field_type: nextTag === 'signature' ? 'signature' : 'text',
+                          handwriting_shading: nextTag === 'green'
+                        };
+                        setFields(updated);
+                      }}
                     >
-                      <option value="blue">🔵 파란색 (필수 입력)</option>
-                      <option value="yellow">🟡 노란색 (선택 입력)</option>
-                      <option value="green">🟢 초록색 (수기작성 음영)</option>
+                      <option value="blue">필수 텍스트 입력</option>
+                      <option value="yellow">선택 텍스트 입력</option>
+                      <option value="signature">웹 자필 서명 영역</option>
+                      <option value="green">수기작성 음영 (구버전)</option>
                     </select>
                   </div>
 

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import SignaturePad from './SignaturePad';
 import {
   FileText,
   Download,
   AlertTriangle,
-  CheckCircle,
+  CheckCircle2,
   RefreshCw,
   Eye,
   User,
@@ -11,14 +12,27 @@ import {
   Paperclip,
   CheckSquare,
   UserCheck,
-  Edit3,
   MapPin,
   Compass,
   Plane,
   Info,
   Clock,
-  BookOpen
+  BookOpen,
+  Send,
+  Users,
+  Copy,
+  Check,
+  ExternalLink,
+  HardDrive,
+  FolderOpen,
+  FileSpreadsheet
 } from 'lucide-react';
+import {
+  loadTeacherNamePreset,
+  saveTeacherNamePreset,
+  base64ToPdfBlobUrl,
+  triggerDownloadUrl
+} from '../utils/signaturePreset';
 
 const HOLIDAYS_2026 = new Set([
   '2026-01-01',
@@ -31,7 +45,7 @@ const HOLIDAYS_2026 = new Set([
   '2026-09-24', '2026-09-25', '2026-09-26', '2026-09-28',
   '2026-10-03', '2026-10-05',
   '2026-10-09',
-  '2026-12-25',
+  '2026-12-25'
 ]);
 
 function calculateBusinessDays(startM, startD, endM, endD, year = 2026, schoolHolidays = []) {
@@ -49,7 +63,6 @@ function calculateBusinessDays(startM, startD, endM, endD, year = 2026, schoolHo
 
   const startDate = new Date(year, sm - 1, sd);
   const endDate = new Date(year, em - 1, ed);
-
   if (startDate > endDate) {
     return { countStr: '', excludedList: [] };
   }
@@ -65,7 +78,7 @@ function calculateBusinessDays(startM, startD, endM, endD, year = 2026, schoolHo
 
   let count = 0;
   const excludedList = [];
-  let cur = new Date(startDate);
+  const cur = new Date(startDate);
 
   while (cur <= endDate) {
     const dayOfWeek = cur.getDay();
@@ -73,26 +86,15 @@ function calculateBusinessDays(startM, startD, endM, endD, year = 2026, schoolHo
     const displayDate = `${cur.getMonth() + 1}/${cur.getDate()}`;
 
     if (dayOfWeek === 0 || dayOfWeek === 6) {
-      // 주말(토/일) 제외
+      // 주말 제외
     } else if (HOLIDAYS_2026.has(dateStr)) {
-      excludedList.push({
-        date: dateStr,
-        displayDate,
-        name: '법정공휴일',
-        type: '법정공휴일'
-      });
+      excludedList.push({ date: dateStr, displayDate, name: '법정공휴일', type: '법정공휴일' });
     } else if (schoolHolidayMap.has(dateStr)) {
       const info = schoolHolidayMap.get(dateStr);
-      excludedList.push({
-        date: dateStr,
-        displayDate,
-        name: info.name,
-        type: info.type
-      });
+      excludedList.push({ date: dateStr, displayDate, name: info.name, type: info.type });
     } else {
       count++;
     }
-
     cur.setDate(cur.getDate() + 1);
   }
 
@@ -102,9 +104,6 @@ function calculateBusinessDays(startM, startD, endM, endD, year = 2026, schoolHo
   };
 }
 
-/**
- * 체험학습 시작일 기준 평일 인정일수(2일) 전 제출 마감일자 계산
- */
 function getLatestSubmissionDeadline(startM, startD, year = 2026, requiredBusinessDays = 2, schoolHolidays = []) {
   if (!startM || !startD) return null;
   const sm = parseInt(startM, 10);
@@ -122,7 +121,7 @@ function getLatestSubmissionDeadline(startM, startD, year = 2026, requiredBusine
   }
 
   let count = 0;
-  let cur = new Date(startDate);
+  const cur = new Date(startDate);
   cur.setDate(cur.getDate() - 1);
 
   while (count < requiredBusinessDays) {
@@ -137,8 +136,11 @@ function getLatestSubmissionDeadline(startM, startD, year = 2026, requiredBusine
     }
     cur.setDate(cur.getDate() - 1);
   }
-
   return cur;
+}
+
+function isValidSignature(val) {
+  return typeof val === 'string' && val.startsWith('data:image/') && val.length > 120;
 }
 
 export default function FormFiller({
@@ -146,15 +148,49 @@ export default function FormFiller({
   selectedTemplateId = '',
   onSelectTemplate,
   schoolHolidays = [],
+  driveStatus = null,
+  onSubmissionCreated,
   apiBase = ''
 }) {
+  const [workflowMode, setWorkflowMode] = useState('two_step'); // 'two_step' | 'direct'
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [formData, setFormData] = useState({});
   const [validationError, setValidationError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionResult, setSubmissionResult] = useState(null);
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState(null);
   const [holidayDeductions, setHolidayDeductions] = useState([]);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const initFormState = (template) => {
+    const initial = {};
+    const savedTeacher = loadTeacherNamePreset();
+    if (template && template.fields) {
+      template.fields.forEach((f) => {
+        if (f.id === 'privacy_agree' || f.id === 'sensitive_agree') {
+          initial[f.id] = 'V';
+        } else if (f.id === 'teacher_name' && savedTeacher) {
+          initial[f.id] = savedTeacher;
+        } else {
+          initial[f.id] = '';
+        }
+      });
+    }
+    if (!initial.teacher_name && savedTeacher) {
+      initial.teacher_name = savedTeacher;
+    }
+    setFormData(initial);
+    setValidationError(null);
+    setFieldErrors({});
+    setSubmissionResult(null);
+    setPdfPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setHolidayDeductions([]);
+    setCopiedLink(false);
+  };
 
   useEffect(() => {
     if (selectedTemplateId && templates.length > 0) {
@@ -166,9 +202,9 @@ export default function FormFiller({
       if (onSelectTemplate) onSelectTemplate(templates[0].id);
       initFormState(templates[0]);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedTemplateId, templates]);
 
-  // schoolHolidays 변경 시 현재 입력된 날짜 기반으로 일수 재계산
   useEffect(() => {
     if (formData.start_month && formData.start_day && formData.end_month && formData.end_day) {
       const { countStr, excludedList } = calculateBusinessDays(
@@ -186,24 +222,6 @@ export default function FormFiller({
     }
   }, [schoolHolidays]);
 
-  const initFormState = (template) => {
-    const initial = {};
-    if (template && template.fields) {
-      template.fields.forEach((f) => {
-        if (f.id === 'privacy_agree' || f.id === 'sensitive_agree') {
-          initial[f.id] = 'V';
-        } else {
-          initial[f.id] = '';
-        }
-      });
-    }
-    setFormData(initial);
-    setValidationError(null);
-    setFieldErrors({});
-    setPdfPreviewUrl(null);
-    setHolidayDeductions([]);
-  };
-
   const handleTemplateChange = (t) => {
     setSelectedTemplate(t);
     if (onSelectTemplate) onSelectTemplate(t.id);
@@ -214,13 +232,18 @@ export default function FormFiller({
   const isDomesticFieldTrip = selectedTemplate?.id === '2026_field_trip_domestic';
   const isOverseasFieldTrip = selectedTemplate?.id === '2026_field_trip_overseas';
   const isFieldTrip = isDomesticFieldTrip || isOverseasFieldTrip;
+  const isDirectMode = workflowMode === 'direct';
 
-  // 체험학습 제출 마감일
-  const latestFieldTripDeadline = isFieldTrip && formData.start_month && formData.start_day
-    ? getLatestSubmissionDeadline(formData.start_month, formData.start_day, 2026, 2, schoolHolidays)
-    : null;
+  const latestFieldTripDeadline =
+    isFieldTrip && formData.start_month && formData.start_day
+      ? getLatestSubmissionDeadline(formData.start_month, formData.start_day, 2026, 2, schoolHolidays)
+      : null;
 
   const handleInputChange = (fieldId, value) => {
+    if (fieldId === 'teacher_name') {
+      saveTeacherNamePreset(value);
+    }
+
     setFormData((prev) => {
       const updated = { ...prev, [fieldId]: value };
 
@@ -230,12 +253,14 @@ export default function FormFiller({
       }
 
       if (['start_month', 'start_day', 'end_month', 'end_day'].includes(fieldId)) {
-        const sm = updated.start_month;
-        const sd = updated.start_day;
-        const em = updated.end_month;
-        const ed = updated.end_day;
-
-        const { countStr, excludedList } = calculateBusinessDays(sm, sd, em, ed, 2026, schoolHolidays);
+        const { countStr, excludedList } = calculateBusinessDays(
+          updated.start_month,
+          updated.start_day,
+          updated.end_month,
+          updated.end_day,
+          2026,
+          schoolHolidays
+        );
         if (countStr !== '') {
           updated.days_count = countStr;
           setHolidayDeductions(excludedList);
@@ -254,9 +279,13 @@ export default function FormFiller({
         return updated;
       });
     }
-    if (validationError) {
-      setValidationError(null);
-    }
+    if (validationError) setValidationError(null);
+  };
+
+  const fillToday = (monthField, dayField) => {
+    const now = new Date();
+    handleInputChange(monthField, String(now.getMonth() + 1));
+    handleInputChange(dayField, String(now.getDate()));
   };
 
   const handleSubmit = async (e) => {
@@ -265,16 +294,27 @@ export default function FormFiller({
 
     const missingFields = [];
     const errors = {};
+    const stage = isDirectMode ? 'complete' : 'student_parent';
 
     selectedTemplate.fields.forEach((field) => {
-      if (field.color_tag === 'green' || field.handwriting_shading) return;
+      const isSig = field.field_type === 'signature' || field.color_tag === 'signature';
+      const section = field.section || 'student_parent';
 
-      if (field.required || field.color_tag === 'blue') {
-        const val = formData[field.id];
-        if (!val || String(val).trim() === '') {
-          missingFields.push(field.label || field.id);
-          errors[field.id] = `'${field.label}' 항목은 필수 입력 사항입니다.`;
+      if (!isSig && (field.color_tag === 'green' || field.handwriting_shading)) return;
+      if (stage === 'student_parent' && section === 'teacher') return;
+
+      const isReq = field.required || field.color_tag === 'blue' || isSig;
+      if (!isReq) return;
+
+      const val = formData[field.id];
+      if (isSig) {
+        if (!isValidSignature(val)) {
+          missingFields.push(`${field.label} (자필 서명 필요)`);
+          errors[field.id] = `'${field.label}'란에 직접 필기해 서명해 주세요.`;
         }
+      } else if (!val || String(val).trim() === '') {
+        missingFields.push(field.label || field.id);
+        errors[field.id] = `'${field.label}' 항목은 필수 입력 사항입니다.`;
       }
     });
 
@@ -286,134 +326,133 @@ export default function FormFiller({
     const subD = parseInt(formData.submit_day, 10);
     const year = parseInt(formData.submit_year, 10) || 2026;
 
-    // 시작일 > 종료일 검사
     if (sm && sd && em && ed) {
       const startDt = new Date(year, sm - 1, sd);
       const endDt = new Date(year, em - 1, ed);
       if (startDt > endDt) {
         missingFields.push('기간 설정 오류 (시작일이 종료일보다 늦음)');
-        errors['start_day'] = '시작 일자는 종료 일자보다 앞서거나 같아야 합니다!';
+        errors.start_day = '시작 일자는 종료 일자보다 앞서거나 같아야 합니다.';
       }
     }
 
-    // 체험학습: 신청서 제출 일자는 시작일 기준 평일 2일 전까지여야 함
     if (isFieldTrip && sm && sd && subM && subD) {
-      const startDt = new Date(year, sm - 1, sd);
       const subDt = new Date(year, subM - 1, subD);
       const deadline = getLatestSubmissionDeadline(sm, sd, year, 2, schoolHolidays);
-
       if (deadline && subDt > deadline) {
         const dMonth = deadline.getMonth() + 1;
         const dDay = deadline.getDate();
-        const msg = `교외 체험학습 신청서는 체험학습 시작일(${sm}월 ${sd}일) 기준 최소 평일 2일 전인 ${dMonth}월 ${dDay}일까지 제출해야 합니다. (주말·공휴일·학교휴업일 제외)`;
+        const msg = `교외 체험학습 신청서는 시작일(${sm}월 ${sd}일) 기준 평일 2일 전인 ${dMonth}월 ${dDay}일까지 제출해야 합니다.`;
         missingFields.push(`신청서 제출 기한 초과 (최대 제출 가능일: ${dMonth}월 ${dDay}일)`);
-        errors['submit_day'] = msg;
+        errors.submit_day = msg;
       }
     }
 
-    // 결석신고서 날짜 규칙
     if (isAbsenceReport) {
-      const tm = parseInt(formData.teacher_confirm_month, 10);
-      const td = parseInt(formData.teacher_confirm_day, 10);
-
       if (em && ed && subM && subD) {
         const endDt = new Date(year, em - 1, ed);
         const subDt = new Date(year, subM - 1, subD);
         if (subDt <= endDt) {
-          missingFields.push('신고서 제출 일자 (결석 종료일보다 나중 날짜여야 함)');
-          errors['submit_day'] = '신고서 제출 일자는 결석 종료 일자보다 이후(더 나중) 날짜여야 합니다!';
+          missingFields.push('신고서 제출 일자 (결석 종료일보다 이후여야 함)');
+          errors.submit_day = '신고서 제출 일자는 결석 종료 일자보다 이후 날짜여야 합니다.';
         }
       }
 
-      if (subM && subD && tm && td) {
-        const subDt = new Date(year, subM - 1, subD);
-        const tchDt = new Date(year, tm - 1, td);
-        if (tchDt <= subDt) {
-          missingFields.push('담임 확인 일자 (신고서 제출일보다 나중 날짜여야 함)');
-          errors['teacher_confirm_day'] = '담임 확인 일자는 신고서 제출 일자보다 이후(더 나중) 날짜여야 합니다!';
+      if (isDirectMode) {
+        const tm = parseInt(formData.teacher_confirm_month, 10);
+        const td = parseInt(formData.teacher_confirm_day, 10);
+        if (subM && subD && tm && td) {
+          const subDt = new Date(year, subM - 1, subD);
+          const tchDt = new Date(year, tm - 1, td);
+          if (tchDt < subDt) {
+            missingFields.push('담임 확인 일자 (신고 제출일과 같거나 이후여야 함)');
+            errors.teacher_confirm_day = '담임 확인 일자는 신고서 제출 일자와 같거나 이후 날짜여야 합니다.';
+          }
         }
-      }
-
-      if (em && ed && tm && td) {
-        const endDt = new Date(year, em - 1, ed);
-        const tchDt = new Date(year, tm - 1, td);
-        const diffDays = Math.round((tchDt - endDt) / (1000 * 60 * 60 * 24));
-        if (diffDays > 5) {
-          missingFields.push(`담임 확인 일자 (결석종료일로부터 ${diffDays}일 경과, 5일 이내여야 함)`);
-          errors['teacher_confirm_day'] = `담임 확인 일자가 결석 종료일로부터 ${diffDays}일 경과했습니다. 5일 이내여야 합니다!`;
+        if (em && ed && tm && td) {
+          const endDt = new Date(year, em - 1, ed);
+          const tchDt = new Date(year, tm - 1, td);
+          const diffDays = Math.round((tchDt - endDt) / (1000 * 60 * 60 * 24));
+          if (diffDays > 5) {
+            missingFields.push(`담임 확인 일자 (결석 종료일로부터 ${diffDays}일 경과, 5일 이내)`);
+            errors.teacher_confirm_day = `담임 확인 일자가 결석 종료일로부터 ${diffDays}일 경과했습니다. 5일 이내여야 합니다.`;
+          }
         }
       }
     }
 
     if (missingFields.length > 0) {
       setValidationError({
-        message: `필수 입력값 누락 또는 제출 기한 위반으로 PDF를 출력할 수 없습니다!`,
-        missingFields: missingFields,
+        message: '필수 항목 누락, 자필 서명 미완료 또는 날짜 규칙 오류를 확인해 주세요.',
+        missingFields
       });
       setFieldErrors(errors);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
-    setIsGenerating(true);
+    setIsSubmitting(true);
     setValidationError(null);
     setFieldErrors({});
 
+    const endpoint = isDirectMode
+      ? `${apiBase}/api/submissions/complete-direct`
+      : `${apiBase}/api/submissions`;
+
     try {
-      const response = await fetch(`${apiBase}/api/fill-pdf/${selectedTemplate.id}`, {
+      const response = await fetch(endpoint, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ data: formData }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          template_id: selectedTemplate.id,
+          data: formData
+        })
       });
 
+      const rawText = await response.text();
+      let parsed = {};
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        parsed = { detail: rawText };
+      }
+
       if (!response.ok) {
-        let errMessage = '필수 항목 누락 또는 날짜 오류로 PDF 출력이 차단되었습니다.';
-        let missingFieldsList = [];
-        let fieldErrs = {};
-
-        const rawText = await response.text();
-        try {
-          const errData = JSON.parse(rawText);
-          const detail = errData.detail || {};
-          if (typeof detail === 'string') {
-            errMessage = detail;
-          } else {
-            errMessage = detail.message || errMessage;
-            missingFieldsList = detail.missing_fields || [];
-            fieldErrs = detail.field_errors || {};
-          }
-        } catch (_) {
-          errMessage = rawText || `서버 오류가 발생했습니다 (${response.status})`;
-        }
-
+        const detail = parsed.detail || {};
+        const errMessage =
+          typeof detail === 'string'
+            ? detail
+            : detail.message || `처리 중 오류가 발생했습니다 (${response.status})`;
         setValidationError({
           message: errMessage,
-          missingFields: missingFieldsList,
+          missingFields: detail.missing_fields || []
         });
-        setFieldErrors(fieldErrs);
-        setIsGenerating(false);
+        setFieldErrors(detail.field_errors || {});
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
 
-      const blob = await response.blob();
-      const downloadUrl = window.URL.createObjectURL(blob);
-      setPdfPreviewUrl(downloadUrl);
+      const sub = parsed.submission || {};
+      const blobUrl = parsed.pdf_base64 ? base64ToPdfBlobUrl(parsed.pdf_base64) : null;
 
-      const link = document.createElement('a');
-      link.href = downloadUrl;
-      link.download = `Stamp_${selectedTemplate.name}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      setPdfPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return blobUrl;
+      });
+      setSubmissionResult(sub);
+      if (onSubmissionCreated) onSubmissionCreated(sub);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      // 즉시 완성 모드에서는 완성 PDF 자동 다운로드 제공
+      if (isDirectMode && blobUrl) {
+        triggerDownloadUrl(blobUrl, sub.filename || `${selectedTemplate.name}.pdf`);
+      }
     } catch (err) {
       setValidationError({
         message: `서버 통신 오류가 발생했습니다: ${err.message}`,
-        missingFields: [],
+        missingFields: []
       });
     } finally {
-      setIsGenerating(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -423,107 +462,88 @@ export default function FormFiller({
     const field = getField(fieldId);
     if (!field) return null;
 
-    const isError = !!fieldErrors[field.id];
-    const isBlue = field.required || field.color_tag === 'blue';
-    const isGreen = field.color_tag === 'green' || field.handwriting_shading;
+    const isError = Boolean(fieldErrors[field.id]);
+    const isRequired = field.required || field.color_tag === 'blue';
     const isDaysCount = field.id === 'days_count';
     const isSignName = field.id === 'sign_name' || field.id === 'student_name_sign';
+
+    if (field.id === 'absence_type') {
+      return (
+        <div className="form-group">
+          <label className="form-label">
+            결석 구분 <span className="badge-required">필수</span>
+          </label>
+          <div className="segmented-choice">
+            {['질병', '인정'].map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                className={`segmented-choice-btn ${formData.absence_type === opt ? 'active' : ''}`}
+                onClick={() => handleInputChange('absence_type', opt)}
+              >
+                {opt} 결석
+              </button>
+            ))}
+          </div>
+          {isError && <div className="error-text">{fieldErrors[field.id]}</div>}
+        </div>
+      );
+    }
+
+    if (field.id === 'privacy_agree' || field.id === 'sensitive_agree') {
+      const checked = formData[field.id] === 'V' || formData[field.id] === true;
+      return (
+        <div className="form-group full-width">
+          <label className={`consent-check-row ${checked ? 'checked' : ''} ${isError ? 'error' : ''}`}>
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(e) => handleInputChange(field.id, e.target.checked ? 'V' : '')}
+            />
+            <span>
+              <strong>{field.id === 'privacy_agree' ? '개인정보' : '민감정보'} 수집·이용에 동의합니다.</strong>
+              <small>체크 시 PDF 양식의 [동의: □] 항목에 자동으로 체크 표시됩니다.</small>
+            </span>
+          </label>
+          {isError && <div className="error-text">{fieldErrors[field.id]}</div>}
+        </div>
+      );
+    }
+
+    if (field.id.startsWith('proof_') && !field.id.includes('etc')) {
+      const checked = formData[field.id] === 'O' || formData[field.id] === 'V' || formData[field.id] === true;
+      return (
+        <div className="form-group">
+          <label className={`proof-check-row ${checked ? 'checked' : ''}`}>
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(e) => handleInputChange(field.id, e.target.checked ? 'O' : '')}
+            />
+            <span>{field.label}</span>
+          </label>
+        </div>
+      );
+    }
 
     return (
       <div className={`form-group ${field.multiline ? 'full-width' : ''}`}>
         <label className="form-label">
           {customLabel || field.label}
-          {isGreen ? (
-            <span className="badge-green">🟢 수기작성 (음영)</span>
-          ) : isBlue ? (
-            <span className="badge-blue">🔵 필수</span>
+          {isRequired ? (
+            <span className="badge-required">필수</span>
           ) : (
-            <span className="badge-yellow">🟡 선택</span>
+            <span className="badge-optional">선택</span>
           )}
-          {isDaysCount && (
-            <span style={{ fontSize: '0.75rem', color: '#059669', marginLeft: '6px' }}>
-              ⚡ (주말/휴업일 제외 자동 계산)
-            </span>
-          )}
-          {isSignName && (
-            <span style={{ fontSize: '0.75rem', color: '#2563eb', marginLeft: '6px' }}>
-              ⚡ (학생 이름 자동 반영)
-            </span>
-          )}
+          {isDaysCount && <span className="label-helper">주말·휴업일 제외 자동 계산</span>}
+          {isSignName && <span className="label-helper">학생 성명 자동 반영</span>}
         </label>
 
-        {isGreen ? (
-          <div
-            style={{
-              padding: '10px 14px',
-              background: '#f0fdf4',
-              border: '1.5px dashed #a7f3d0',
-              borderRadius: '8px',
-              color: '#047857',
-              fontSize: '0.86rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontWeight: '600'
-            }}
-          >
-            <Edit3 size={15} /> ✍️ 수기작성 서명란 (출력 시 연한 반투명 음영 박스 적용)
-          </div>
-        ) : (field.id === 'privacy_agree' || field.id === 'sensitive_agree') ? (
-          <label
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '12px 16px',
-              background: (formData[field.id] === 'V' || formData[field.id] === true) ? '#eff6ff' : '#f8fafc',
-              border: (formData[field.id] === 'V' || formData[field.id] === true) ? '1.5px solid #3b82f6' : '1px solid #cbd5e1',
-              borderRadius: '10px',
-              cursor: 'pointer',
-              fontWeight: '700',
-              color: (formData[field.id] === 'V' || formData[field.id] === true) ? '#1d4ed8' : '#64748b'
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={formData[field.id] === 'V' || formData[field.id] === true}
-              onChange={(e) => handleInputChange(field.id, e.target.checked ? 'V' : '')}
-              style={{ width: '18px', height: '18px', accentColor: '#2563eb' }}
-            />
-            <span>
-              [동의: ✔] {field.id === 'privacy_agree' ? '개인정보' : '민감정보'} 수집·이용 사항에 동의합니다 (체크 시 PDF [동의: □]에 체크 표시)
-            </span>
-          </label>
-        ) : (field.id.startsWith('proof_') && !field.id.includes('etc')) ? (
-          <label
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '10px 14px',
-              background: (formData[field.id] === 'O' || formData[field.id] === 'V' || formData[field.id] === true) ? '#f0fdf4' : '#f8fafc',
-              border: (formData[field.id] === 'O' || formData[field.id] === 'V' || formData[field.id] === true) ? '1.5px solid #10b981' : '1px solid #e2e8f0',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              fontWeight: '600'
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={formData[field.id] === 'O' || formData[field.id] === 'V' || formData[field.id] === true}
-              onChange={(e) => handleInputChange(field.id, e.target.checked ? 'O' : '')}
-              style={{ width: '18px', height: '18px', accentColor: '#10b981' }}
-            />
-            <span>{field.label} 첨부함 (O표 체크)</span>
-          </label>
-        ) : field.multiline ? (
+        {field.multiline ? (
           <textarea
             rows={5}
             className={`form-textarea ${isError ? 'error' : ''}`}
-            placeholder={
-              field.placeholder ||
-              `[학습 계획 작성 가이드]\n1. 목적지 관련 학습 목표 및 일정\n2. 주요 방문지 및 구체적인 탐방/체험 활동 내용\n3. 견학 후 관찰 기록 및 소감 정리 계획`
-            }
+            placeholder={field.placeholder || '학습 목표, 주요 일정 및 탐방·체험 활동 내용을 구체적으로 입력해 주세요.'}
             value={formData[field.id] || ''}
             onChange={(e) => handleInputChange(field.id, e.target.value)}
           />
@@ -534,68 +554,235 @@ export default function FormFiller({
             placeholder={field.placeholder || `${field.label} 입력`}
             value={formData[field.id] || ''}
             onChange={(e) => handleInputChange(field.id, e.target.value)}
-            readOnly={isDaysCount && !!formData.days_count}
+            readOnly={isDaysCount && Boolean(formData.days_count)}
           />
         )}
-
         {isError && <div className="error-text">{fieldErrors[field.id]}</div>}
       </div>
     );
   };
 
+  const teacherReviewLink = submissionResult
+    ? `${window.location.origin}${window.location.pathname}?tab=teacher&id=${encodeURIComponent(submissionResult.submission_id)}`
+    : '';
+
+  const handleCopyTeacherLink = async () => {
+    if (!teacherReviewLink) return;
+    try {
+      await navigator.clipboard.writeText(teacherReviewLink);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2200);
+    } catch {
+      // fallback
+    }
+  };
+
   return (
-    <div>
-      {/* 서식 선택 섹션 헤더 */}
-      <div className="section-header">
-        <h2 className="section-title">
-          <FileText className="text-primary" size={24} style={{ color: '#2563eb' }} /> 학교 서식 양식 선택
-        </h2>
-        <p className="section-desc">작성하고자 하는 서식을 선택하면 해당 서식 1페이지만 단독으로 완벽하게 출력됩니다.</p>
+    <div className="filler-root">
+      {/* 드라이브 연동 상태 표시 스트립 */}
+      <div className={`drive-strip ${driveStatus?.configured ? 'connected' : 'local'}`}>
+        <div className="drive-strip-left">
+          <HardDrive size={15} />
+          <span>
+            {driveStatus?.configured
+              ? 'Google Drive 자동 저장 및 제출 대장 시트 기록이 활성화되어 있습니다.'
+              : '현재 임시 저장 모드로 실행 중입니다. 관리자 설정에서 Google Drive 브릿지를 연결하면 드라이브에 영구 저장됩니다.'}
+          </span>
+        </div>
+        {driveStatus?.root_folder_url && (
+          <a
+            href={driveStatus.root_folder_url}
+            target="_blank"
+            rel="noreferrer"
+            className="drive-strip-link"
+          >
+            <FolderOpen size={14} /> 드라이브 폴더
+          </a>
+        )}
       </div>
 
-      {/* 템플릿 카드 그리드 */}
+      {/* 작성 방식 선택 (2단계 vs 즉시 3인) */}
+      <div className="workflow-switcher">
+        <button
+          type="button"
+          className={`workflow-option ${workflowMode === 'two_step' ? 'active' : ''}`}
+          onClick={() => {
+            setWorkflowMode('two_step');
+            setSubmissionResult(null);
+            setValidationError(null);
+          }}
+        >
+          <div className="workflow-option-head">
+            <Send size={17} />
+            <strong>학생·학부모 제출 (2단계 서명)</strong>
+            <span className="workflow-chip">권장</span>
+          </div>
+          <p>가정에서 학생·학부모 자필 서명 후 제출하면, 담임교사가 서명함에서 확인·서명해 최종 PDF를 확정합니다.</p>
+        </button>
+
+        <button
+          type="button"
+          className={`workflow-option ${workflowMode === 'direct' ? 'active' : ''}`}
+          onClick={() => {
+            setWorkflowMode('direct');
+            setSubmissionResult(null);
+            setValidationError(null);
+          }}
+        >
+          <div className="workflow-option-head">
+            <Users size={17} />
+            <strong>3인 즉시 작성·서명 (한 화면 완성)</strong>
+          </div>
+          <p>한 기기에서 학생·학부모·담임교사가 모두 서명하고 완성된 PDF를 즉시 다운로드·드라이브 저장합니다.</p>
+        </button>
+      </div>
+
+      {/* 서식 선택 */}
+      <div className="section-header">
+        <h2 className="section-title">
+          <FileText size={20} className="section-title-icon" /> 서식 선택
+        </h2>
+        <p className="section-desc">
+          작성할 서식을 선택하면 표준 양식 1페이지에 입력 내용과 웹 자필 서명이 정밀 합성됩니다.
+        </p>
+      </div>
+
       <div className="template-grid">
         {templates.map((t) => {
           const isDocDomestic = t.id.includes('domestic');
           const isDocOverseas = t.id.includes('overseas');
-          const isDocAbsence = t.id.includes('absence');
-
           return (
-            <div
+            <button
+              type="button"
               key={t.id}
               className={`template-card ${selectedTemplate?.id === t.id ? 'selected' : ''}`}
               onClick={() => handleTemplateChange(t)}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+              <div className="template-card-head">
                 {isDocDomestic ? (
-                  <Compass size={20} style={{ color: '#2563eb' }} />
+                  <Compass size={18} />
                 ) : isDocOverseas ? (
-                  <Plane size={20} style={{ color: '#7c3aed' }} />
+                  <Plane size={18} />
                 ) : (
-                  <FileText size={20} style={{ color: '#059669' }} />
+                  <FileText size={18} />
                 )}
-                <div className="template-card-title">{t.name}</div>
+                <span className="template-card-title">{t.name}</span>
               </div>
-              <div className="template-card-desc">{t.description || '학교 기본 양식'}</div>
-              <span className="template-badge">
-                {isDocDomestic ? '국내 1페이지 출력' : isDocOverseas ? '해외 1페이지 출력' : '결석신고서 1페이지 출력'}
-              </span>
-            </div>
+              <p className="template-card-desc">{t.description || '학교 표준 서식'}</p>
+            </button>
           );
         })}
       </div>
 
+      {/* 제출/완성 결과 패널 */}
+      {submissionResult && (
+        <div className={`result-panel ${submissionResult.status === 'completed' ? 'completed' : 'pending'}`}>
+          <div className="result-panel-head">
+            <CheckCircle2 size={22} />
+            <div>
+              <h3>
+                {submissionResult.status === 'completed'
+                  ? '최종 서명 완료 및 PDF 저장이 완료되었습니다.'
+                  : '학생·학부모 서명이 접수되었습니다. (담임 서명 대기)'}
+              </h3>
+              <p className="result-meta">
+                접수번호 <code>{submissionResult.submission_id}</code> · 파일명{' '}
+                <code>{submissionResult.filename}</code>
+              </p>
+            </div>
+          </div>
+
+          <div className="result-details-grid">
+            <div>
+              <span className="result-k">저장 위치</span>
+              <span className="result-v">
+                {submissionResult.storage_mode === 'google_drive'
+                  ? `Google Drive / ${submissionResult.folder_path}`
+                  : `로컬 임시 저장 (${submissionResult.folder_path})`}
+              </span>
+            </div>
+            <div>
+              <span className="result-k">서명 현황</span>
+              <span className="result-v">
+                학생 {submissionResult.has_student_signature ? '완료' : '미완료'} · 학부모{' '}
+                {submissionResult.has_guardian_signature ? '완료' : '미완료'} · 담임{' '}
+                {submissionResult.has_teacher_signature ? '완료' : '대기 중'}
+              </span>
+            </div>
+          </div>
+
+          {submissionResult.status === 'pending_teacher' && (
+            <div className="teacher-link-box">
+              <div className="teacher-link-label">담임교사 확인 바로가기 링크</div>
+              <div className="teacher-link-row">
+                <input type="text" readOnly value={teacherReviewLink} className="form-input mono-input" />
+                <button type="button" className="btn btn-secondary" onClick={handleCopyTeacherLink}>
+                  {copiedLink ? <><Check size={15} /> 복사됨</> : <><Copy size={15} /> 링크 복사</>}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="result-actions">
+            {pdfPreviewUrl && (
+              <>
+                <a href={pdfPreviewUrl} target="_blank" rel="noreferrer" className="btn btn-secondary">
+                  <Eye size={16} /> PDF 미리보기
+                </a>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => triggerDownloadUrl(pdfPreviewUrl, submissionResult.filename)}
+                >
+                  <Download size={16} /> PDF 다운로드
+                </button>
+              </>
+            )}
+
+            {submissionResult.drive_url && (
+              <a
+                href={submissionResult.drive_url}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-primary"
+              >
+                <ExternalLink size={16} /> Google Drive에서 열기
+              </a>
+            )}
+
+            {submissionResult.spreadsheet_url && (
+              <a
+                href={submissionResult.spreadsheet_url}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-secondary"
+              >
+                <FileSpreadsheet size={16} /> 제출 대장 시트
+              </a>
+            )}
+
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => initFormState(selectedTemplate)}
+            >
+              <RefreshCw size={15} /> 새 문서 작성
+            </button>
+          </div>
+        </div>
+      )}
+
       {selectedTemplate && (
         <form onSubmit={handleSubmit} className="form-container">
           {validationError && (
-            <div className="alert-banner">
-              <AlertTriangle className="alert-icon" size={24} />
+            <div className="alert-banner" role="alert">
+              <AlertTriangle className="alert-icon" size={20} />
               <div>
                 <div className="alert-title">{validationError.message}</div>
-                {validationError.missingFields.length > 0 && (
+                {validationError.missingFields?.length > 0 && (
                   <ul className="alert-list">
                     {validationError.missingFields.map((label, idx) => (
-                      <li key={idx}>⚠️ {label}</li>
+                      <li key={idx}>{label}</li>
                     ))}
                   </ul>
                 )}
@@ -603,48 +790,43 @@ export default function FormFiller({
             </div>
           )}
 
-          {/* ======================================================== */}
-          {/* CASE A: 교외 체험학습 (국내 / 해외) 신청서 폼 */}
-          {/* ======================================================== */}
           {isFieldTrip ? (
             <>
-              {/* 카테고리 1: 🎓 학생 인적사항 */}
-              <div className="form-category-card">
-                <div className="category-title">
-                  <div className="category-title-icon"><User size={18} /></div>
-                  <span>🎓 1. 학생 인적사항</span>
+              {/* 1. 학생 인적사항 */}
+              <section className="form-section">
+                <div className="section-bar">
+                  <User size={17} />
+                  <h3>1. 학생 인적사항</h3>
                 </div>
-                <div className="form-grid">
+                <div className="form-grid four-col-head">
                   {renderSingleField('grade')}
                   {renderSingleField('class_num')}
                   {renderSingleField('student_num')}
                   {renderSingleField('student_name')}
+                </div>
+                <div className="form-grid" style={{ marginTop: '16px' }}>
                   {renderSingleField('address')}
                   {renderSingleField('phone')}
                 </div>
-              </div>
+              </section>
 
-              {/* 카테고리 2: 🗺️ / ✈️ 체험학습 기간 및 장소 */}
-              <div className="form-category-card">
-                <div className="category-title">
-                  <div className="category-title-icon">
-                    {isOverseasFieldTrip ? <Plane size={18} /> : <MapPin size={18} />}
-                  </div>
-                  <span>
-                    {isOverseasFieldTrip ? '✈️ 2. 해외 체험학습 기간 및 목적지' : '🗺️ 2. 국내 체험학습 기간 및 장소'}
-                  </span>
+              {/* 2. 체험학습 기간 및 장소 */}
+              <section className="form-section">
+                <div className="section-bar">
+                  {isOverseasFieldTrip ? <Plane size={17} /> : <MapPin size={17} />}
+                  <h3>{isOverseasFieldTrip ? '2. 해외 체험학습 기간 및 목적지' : '2. 국내 체험학습 기간 및 장소'}</h3>
                 </div>
                 <div className="form-grid">
                   <div className="form-group full-width">
                     <label className="form-label">
-                      체험학습 기간 <span className="badge-blue">🔵 필수</span>
+                      체험학습 기간 <span className="badge-required">필수</span>
                     </label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <div className="date-range-row">
+                      <div className="date-pair">
                         <input
                           type="text"
-                          className="form-input"
-                          style={{ width: '70px', textAlign: 'center' }}
+                          inputMode="numeric"
+                          className={`form-input date-num ${fieldErrors.start_day ? 'error' : ''}`}
                           placeholder="5"
                           value={formData.start_month || ''}
                           onChange={(e) => handleInputChange('start_month', e.target.value)}
@@ -652,22 +834,20 @@ export default function FormFiller({
                         <span>월</span>
                         <input
                           type="text"
-                          className="form-input"
-                          style={{ width: '70px', textAlign: 'center' }}
-                          placeholder="1"
+                          inputMode="numeric"
+                          className={`form-input date-num ${fieldErrors.start_day ? 'error' : ''}`}
+                          placeholder="6"
                           value={formData.start_day || ''}
                           onChange={(e) => handleInputChange('start_day', e.target.value)}
                         />
                         <span>일</span>
                       </div>
-
-                      <span style={{ fontWeight: 'bold', color: '#64748b' }}>~</span>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span className="date-tilde">~</span>
+                      <div className="date-pair">
                         <input
                           type="text"
-                          className="form-input"
-                          style={{ width: '70px', textAlign: 'center' }}
+                          inputMode="numeric"
+                          className="form-input date-num"
                           placeholder="5"
                           value={formData.end_month || ''}
                           onChange={(e) => handleInputChange('end_month', e.target.value)}
@@ -675,115 +855,71 @@ export default function FormFiller({
                         <span>월</span>
                         <input
                           type="text"
-                          className="form-input"
-                          style={{ width: '70px', textAlign: 'center' }}
-                          placeholder="4"
+                          inputMode="numeric"
+                          className="form-input date-num"
+                          placeholder="8"
                           value={formData.end_day || ''}
                           onChange={(e) => handleInputChange('end_day', e.target.value)}
                         />
                         <span>일</span>
                       </div>
-
-                      <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '8px', background: '#ecfdf5', padding: '6px 14px', borderRadius: '8px', border: '1px solid #a7f3d0' }}>
-                        <span style={{ fontSize: '0.85rem', color: '#047857', fontWeight: 'bold' }}>
-                          ⚡ 평일 인정 일수: {formData.days_count ? `${formData.days_count} 일간` : '자동 계산됨'}
-                        </span>
+                      <div className="days-pill">
+                        평일 인정 일수 <strong>{formData.days_count ? `${formData.days_count}일` : '자동 계산'}</strong>
                       </div>
                     </div>
+                    {fieldErrors.start_day && <div className="error-text">{fieldErrors.start_day}</div>}
 
-                    {/* 결석/체험 기간 중 학교 휴업일 / 공휴일 차감 내역 안내 */}
-                    {holidayDeductions && holidayDeductions.length > 0 && (
-                      <div style={{
-                        marginTop: '10px',
-                        padding: '10px 14px',
-                        background: '#f0fdfa',
-                        border: '1px solid #99f6e4',
-                        borderRadius: '8px',
-                        fontSize: '0.84rem',
-                        color: '#0f766e',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '4px'
-                      }}>
-                        <div style={{ fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          💡 체험학습 기간 중 휴업일·공휴일 ({holidayDeductions.length}일)이 제외되었습니다:
-                        </div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '2px' }}>
+                    {holidayDeductions.length > 0 && (
+                      <div className="holiday-note">
+                        <span>기간 중 공휴일·학교 휴업일 {holidayDeductions.length}일이 자동 제외되었습니다:</span>
+                        <div className="holiday-tags">
                           {holidayDeductions.map((d, i) => (
-                            <span
-                              key={i}
-                              style={{
-                                padding: '2px 8px',
-                                background: d.type === '개교기념일' ? '#f5f3ff' : d.type === '재량휴업일' ? '#f0f9ff' : '#ecfdf5',
-                                color: d.type === '개교기념일' ? '#6d28d9' : d.type === '재량휴업일' ? '#0369a1' : '#047857',
-                                border: `1px solid ${d.type === '개교기념일' ? '#ddd6fe' : d.type === '재량휴업일' ? '#bae6fd' : '#a7f3d0'}`,
-                                borderRadius: '6px',
-                                fontWeight: '600',
-                                fontSize: '0.78rem'
-                              }}
-                            >
-                              📅 {d.displayDate} ({d.name})
+                            <span key={i} className="holiday-tag">
+                              {d.displayDate} {d.name}
                             </span>
                           ))}
                         </div>
                       </div>
                     )}
                   </div>
-
                   {renderSingleField('location')}
                 </div>
-              </div>
+              </section>
 
-              {/* 카테고리 3: 📝 학습 계획 작성 (원클릭 버튼 삭제 & 자유 작성 가이드) */}
-              <div className="form-category-card">
-                <div className="category-title">
-                  <div className="category-title-icon"><BookOpen size={18} /></div>
-                  <span>📝 3. 학습 계획 (육하원칙 및 교육적 활동)</span>
+              {/* 3. 학습 계획 */}
+              <section className="form-section">
+                <div className="section-bar">
+                  <BookOpen size={17} />
+                  <h3>3. 학습 계획 (육하원칙 및 교육적 활동)</h3>
                 </div>
-
-                <div style={{
-                  padding: '12px 16px',
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '10px',
-                  marginBottom: '16px',
-                  fontSize: '0.86rem',
-                  color: '#475569',
-                  lineHeight: '1.6'
-                }}>
-                  <div style={{ fontWeight: '700', color: '#1e293b', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Info size={16} style={{ color: '#2563eb' }} />
-                    개별 맞춤형 학습 계획 작성 가이드
-                  </div>
-                  <div>
-                    모든 학생이 획일화된 동일 문구로 제출하지 않도록, 여행 목적과 주요 일정, 방문지별 구체적인 탐방 및 체험 활동 내용을 육하원칙에 맞추어 직접 자유롭게 작성해 주세요.
-                  </div>
+                <div className="guide-note">
+                  <Info size={16} />
+                  <span>
+                    여행 목적, 주요 일정, 방문지별 탐방·체험 활동과 정리 계획을 육하원칙에 맞추어 직접 작성해 주세요.
+                  </span>
                 </div>
-
                 <div className="form-grid">
                   {renderSingleField('study_plan')}
                 </div>
-              </div>
+              </section>
 
-              {/* 카테고리 4: ✍️ 신청서 제출 및 보호자/학생 서명 */}
-              <div className="form-category-card">
-                <div className="category-title">
-                  <div className="category-title-icon"><CheckSquare size={18} /></div>
-                  <span>✍️ 4. 신청서 제출 및 보호자/학생 서명</span>
+              {/* 4. 신청 제출 및 학생·학부모 웹 자필 서명 */}
+              <section className="form-section">
+                <div className="section-bar">
+                  <CheckSquare size={17} />
+                  <h3>4. 신청 제출 및 학생·학부모 자필 서명</h3>
                 </div>
                 <div className="form-grid">
-                  <div className="form-group">
+                  <div className="form-group full-width">
                     <label className="form-label">
-                      신청 제출 일자 <span className="badge-blue">🔵 필수</span>
-                      <span style={{ fontSize: '0.75rem', color: '#dc2626', marginLeft: '6px' }}>
-                        ⚡ (시작일 기준 평일 2일 전까지)
-                      </span>
+                      신청 제출 일자 <span className="badge-required">필수</span>
+                      <span className="label-helper">시작일 기준 평일 2일 전까지</span>
                     </label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div className="date-pair">
                       <input
                         type="text"
-                        className={`form-input ${fieldErrors.submit_day ? 'error' : ''}`}
-                        style={{ width: '80px', textAlign: 'center' }}
+                        inputMode="numeric"
+                        className={`form-input date-num ${fieldErrors.submit_day ? 'error' : ''}`}
                         placeholder="4"
                         value={formData.submit_month || ''}
                         onChange={(e) => handleInputChange('submit_month', e.target.value)}
@@ -791,27 +927,25 @@ export default function FormFiller({
                       <span>월</span>
                       <input
                         type="text"
-                        className={`form-input ${fieldErrors.submit_day ? 'error' : ''}`}
-                        style={{ width: '80px', textAlign: 'center' }}
-                        placeholder="25"
+                        inputMode="numeric"
+                        className={`form-input date-num ${fieldErrors.submit_day ? 'error' : ''}`}
+                        placeholder="29"
                         value={formData.submit_day || ''}
                         onChange={(e) => handleInputChange('submit_day', e.target.value)}
                       />
                       <span>일</span>
+                      <button
+                        type="button"
+                        className="btn-inline"
+                        onClick={() => fillToday('submit_month', 'submit_day')}
+                      >
+                        오늘 날짜
+                      </button>
                     </div>
-
                     {latestFieldTripDeadline && (
-                      <div style={{
-                        marginTop: '6px',
-                        fontSize: '0.82rem',
-                        color: '#059669',
-                        fontWeight: '700',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px'
-                      }}>
+                      <div className="deadline-hint">
                         <Clock size={14} />
-                        제출 마감 기준: {latestFieldTripDeadline.getMonth() + 1}월 {latestFieldTripDeadline.getDate()}일까지 제출 가능 (주말/휴업일 제외 평일 2일 전)
+                        최대 제출 가능일: {latestFieldTripDeadline.getMonth() + 1}월 {latestFieldTripDeadline.getDate()}일 (주말·공휴일·학교 휴업일 제외 평일 2일 전)
                       </div>
                     )}
                     {fieldErrors.submit_day && <div className="error-text">{fieldErrors.submit_day}</div>}
@@ -819,49 +953,140 @@ export default function FormFiller({
 
                   {renderSingleField('student_name_sign')}
                   {renderSingleField('parent_name_sign')}
-                  {renderSingleField('student_sign_shading')}
-                  {renderSingleField('parent_sign_shading')}
+
+                  <div className="form-group">
+                    <SignaturePad
+                      label="학생 자필 서명"
+                      roleLabel="학생"
+                      value={formData.student_signature || ''}
+                      onChange={(val) => handleInputChange('student_signature', val)}
+                      error={fieldErrors.student_signature}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <SignaturePad
+                      label="학부모 자필 서명"
+                      roleLabel="학부모"
+                      value={formData.guardian_signature || ''}
+                      onChange={(val) => handleInputChange('guardian_signature', val)}
+                      error={fieldErrors.guardian_signature}
+                    />
+                  </div>
                 </div>
-              </div>
+              </section>
+
+              {/* 5. 담임 결재 영역 */}
+              <section className={`form-section ${!isDirectMode ? 'section-deferred' : ''}`}>
+                <div className="section-bar">
+                  <UserCheck size={17} />
+                  <h3>5. 담임교사 결재란</h3>
+                </div>
+                {!isDirectMode ? (
+                  <p className="deferred-desc">
+                    2단계 서명 모드에서는 제출 완료 후 담임교사가 <strong>교사 서명함</strong>에서 신청 내역을 검토하고 결재일과 담임 자필 서명을 입력해 최종 PDF를 확정합니다.
+                  </p>
+                ) : (
+                  <div className="form-grid">
+                    <div className="form-group">
+                      <label className="form-label">
+                        결재일 <span className="badge-required">필수</span>
+                      </label>
+                      <div className="date-pair">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          className={`form-input date-num ${fieldErrors.approval_month ? 'error' : ''}`}
+                          placeholder="4"
+                          value={formData.approval_month || ''}
+                          onChange={(e) => handleInputChange('approval_month', e.target.value)}
+                        />
+                        <span>월</span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          className={`form-input date-num ${fieldErrors.approval_day ? 'error' : ''}`}
+                          placeholder="29"
+                          value={formData.approval_day || ''}
+                          onChange={(e) => handleInputChange('approval_day', e.target.value)}
+                        />
+                        <span>일</span>
+                        <button
+                          type="button"
+                          className="btn-inline"
+                          onClick={() => fillToday('approval_month', 'approval_day')}
+                        >
+                          오늘 날짜
+                        </button>
+                      </div>
+                      {(fieldErrors.approval_month || fieldErrors.approval_day) && (
+                        <div className="error-text">{fieldErrors.approval_month || fieldErrors.approval_day}</div>
+                      )}
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">
+                        담임교사 성명 <span className="badge-optional">대장 기록용</span>
+                      </label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="박지훈"
+                        value={formData.teacher_name || ''}
+                        onChange={(e) => handleInputChange('teacher_name', e.target.value)}
+                      />
+                    </div>
+
+                    <div className="form-group full-width">
+                      <SignaturePad
+                        label="담임 결재 자필 서명"
+                        roleLabel="담임교사"
+                        value={formData.teacher_signature || ''}
+                        onChange={(val) => handleInputChange('teacher_signature', val)}
+                        error={fieldErrors.teacher_signature}
+                        enableTeacherPreset
+                      />
+                    </div>
+                  </div>
+                )}
+              </section>
             </>
           ) : (
             /* ======================================================== */
-            /* CASE B: 2026학년도 결석신고서 폼 (기존) */
+            /* CASE B: 2026학년도 결석신고서 */
             /* ======================================================== */
             <>
-              {/* 카테고리 1: 🎓 학생 기본 정보 */}
-              <div className="form-category-card">
-                <div className="category-title">
-                  <div className="category-title-icon"><User size={18} /></div>
-                  <span>🎓 1. 학생 인적사항</span>
+              <section className="form-section">
+                <div className="section-bar">
+                  <User size={17} />
+                  <h3>1. 학생 인적사항</h3>
                 </div>
-                <div className="form-grid">
+                <div className="form-grid four-col-head">
                   {renderSingleField('grade')}
                   {renderSingleField('class_num')}
                   {renderSingleField('student_num')}
                   {renderSingleField('student_name')}
                 </div>
-              </div>
+              </section>
 
-              {/* 카테고리 2: 📅 결석 기간 및 사유 */}
-              <div className="form-category-card">
-                <div className="category-title">
-                  <div className="category-title-icon"><Calendar size={18} /></div>
-                  <span>📅 2. 결석 기간 및 사유</span>
+              <section className="form-section">
+                <div className="section-bar">
+                  <Calendar size={17} />
+                  <h3>2. 결석 기간 및 사유</h3>
                 </div>
                 <div className="form-grid">
                   {renderSingleField('absence_type')}
+                  {renderSingleField('reason_detail')}
 
                   <div className="form-group full-width">
                     <label className="form-label">
-                      결석 시작일 및 종료일 <span className="badge-blue">🔵 필수</span>
+                      결석 시작일 및 종료일 <span className="badge-required">필수</span>
                     </label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <div className="date-range-row">
+                      <div className="date-pair">
                         <input
                           type="text"
-                          className="form-input"
-                          style={{ width: '70px', textAlign: 'center' }}
+                          inputMode="numeric"
+                          className={`form-input date-num ${fieldErrors.start_day ? 'error' : ''}`}
                           placeholder="9"
                           value={formData.start_month || ''}
                           onChange={(e) => handleInputChange('start_month', e.target.value)}
@@ -869,22 +1094,20 @@ export default function FormFiller({
                         <span>월</span>
                         <input
                           type="text"
-                          className="form-input"
-                          style={{ width: '70px', textAlign: 'center' }}
+                          inputMode="numeric"
+                          className={`form-input date-num ${fieldErrors.start_day ? 'error' : ''}`}
                           placeholder="1"
                           value={formData.start_day || ''}
                           onChange={(e) => handleInputChange('start_day', e.target.value)}
                         />
                         <span>일</span>
                       </div>
-
-                      <span style={{ fontWeight: 'bold', color: '#64748b' }}>~</span>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span className="date-tilde">~</span>
+                      <div className="date-pair">
                         <input
                           type="text"
-                          className="form-input"
-                          style={{ width: '70px', textAlign: 'center' }}
+                          inputMode="numeric"
+                          className="form-input date-num"
                           placeholder="9"
                           value={formData.end_month || ''}
                           onChange={(e) => handleInputChange('end_month', e.target.value)}
@@ -892,69 +1115,40 @@ export default function FormFiller({
                         <span>월</span>
                         <input
                           type="text"
-                          className="form-input"
-                          style={{ width: '70px', textAlign: 'center' }}
+                          inputMode="numeric"
+                          className="form-input date-num"
                           placeholder="3"
                           value={formData.end_day || ''}
                           onChange={(e) => handleInputChange('end_day', e.target.value)}
                         />
                         <span>일</span>
                       </div>
-
-                      <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '8px', background: '#ecfdf5', padding: '6px 14px', borderRadius: '8px', border: '1px solid #a7f3d0' }}>
-                        <span style={{ fontSize: '0.85rem', color: '#047857', fontWeight: 'bold' }}>
-                          ⚡ 평일 결석 일수: {formData.days_count ? `${formData.days_count} 일` : '자동 계산됨'}
-                        </span>
+                      <div className="days-pill">
+                        평일 결석 일수 <strong>{formData.days_count ? `${formData.days_count}일` : '자동 계산'}</strong>
                       </div>
                     </div>
+                    {fieldErrors.start_day && <div className="error-text">{fieldErrors.start_day}</div>}
 
-                    {holidayDeductions && holidayDeductions.length > 0 && (
-                      <div style={{
-                        marginTop: '10px',
-                        padding: '10px 14px',
-                        background: '#f0fdfa',
-                        border: '1px solid #99f6e4',
-                        borderRadius: '8px',
-                        fontSize: '0.84rem',
-                        color: '#0f766e',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '4px'
-                      }}>
-                        <div style={{ fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          💡 결석 기간 중 휴업일·공휴일 ({holidayDeductions.length}일)이 제외되었습니다:
-                        </div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '2px' }}>
+                    {holidayDeductions.length > 0 && (
+                      <div className="holiday-note">
+                        <span>결석 기간 중 공휴일·학교 휴업일 {holidayDeductions.length}일이 자동 제외되었습니다:</span>
+                        <div className="holiday-tags">
                           {holidayDeductions.map((d, i) => (
-                            <span
-                              key={i}
-                              style={{
-                                padding: '2px 8px',
-                                background: d.type === '개교기념일' ? '#f5f3ff' : d.type === '재량휴업일' ? '#f0f9ff' : '#ecfdf5',
-                                color: d.type === '개교기념일' ? '#6d28d9' : d.type === '재량휴업일' ? '#0369a1' : '#047857',
-                                border: `1px solid ${d.type === '개교기념일' ? '#ddd6fe' : d.type === '재량휴업일' ? '#bae6fd' : '#a7f3d0'}`,
-                                borderRadius: '6px',
-                                fontWeight: '600',
-                                fontSize: '0.78rem'
-                              }}
-                            >
-                              📅 {d.displayDate} ({d.name})
+                            <span key={i} className="holiday-tag">
+                              {d.displayDate} {d.name}
                             </span>
                           ))}
                         </div>
                       </div>
                     )}
                   </div>
-
-                  {renderSingleField('reason_detail')}
                 </div>
-              </div>
+              </section>
 
-              {/* 카테고리 3: 📎 증빙 서류 */}
-              <div className="form-category-card">
-                <div className="category-title">
-                  <div className="category-title-icon"><Paperclip size={18} /></div>
-                  <span>📎 3. 증빙서류 첨부 (선택 사항)</span>
+              <section className="form-section">
+                <div className="section-bar">
+                  <Paperclip size={17} />
+                  <h3>3. 증빙서류 확인 (선택 사항)</h3>
                 </div>
                 <div className="form-grid">
                   {renderSingleField('proof_1')}
@@ -962,24 +1156,24 @@ export default function FormFiller({
                   {renderSingleField('proof_3')}
                   {renderSingleField('proof_4_etc')}
                 </div>
-              </div>
+              </section>
 
-              {/* 카테고리 4: 📝 신고서 제출 & 학부모/학생 서명 */}
-              <div className="form-category-card">
-                <div className="category-title">
-                  <div className="category-title-icon"><CheckSquare size={18} /></div>
-                  <span>📝 4. 신고서 제출 & 학생/보호자 동의</span>
+              <section className="form-section">
+                <div className="section-bar">
+                  <CheckSquare size={17} />
+                  <h3>4. 신고서 제출 및 학생·보호자 자필 서명</h3>
                 </div>
                 <div className="form-grid">
-                  <div className="form-group">
+                  <div className="form-group full-width">
                     <label className="form-label">
-                      신고서 제출 일자 <span className="badge-blue">🔵 필수</span>
+                      신고서 제출 일자 <span className="badge-required">필수</span>
+                      <span className="label-helper">결석 종료일 이후 날짜</span>
                     </label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div className="date-pair">
                       <input
                         type="text"
-                        className="form-input"
-                        style={{ width: '80px', textAlign: 'center' }}
+                        inputMode="numeric"
+                        className={`form-input date-num ${fieldErrors.submit_day ? 'error' : ''}`}
                         placeholder="9"
                         value={formData.submit_month || ''}
                         onChange={(e) => handleInputChange('submit_month', e.target.value)}
@@ -987,129 +1181,144 @@ export default function FormFiller({
                       <span>월</span>
                       <input
                         type="text"
-                        className="form-input"
-                        style={{ width: '80px', textAlign: 'center' }}
+                        inputMode="numeric"
+                        className={`form-input date-num ${fieldErrors.submit_day ? 'error' : ''}`}
                         placeholder="4"
                         value={formData.submit_day || ''}
                         onChange={(e) => handleInputChange('submit_day', e.target.value)}
                       />
                       <span>일</span>
+                      <button
+                        type="button"
+                        className="btn-inline"
+                        onClick={() => fillToday('submit_month', 'submit_day')}
+                      >
+                        오늘 날짜
+                      </button>
                     </div>
+                    {fieldErrors.submit_day && <div className="error-text">{fieldErrors.submit_day}</div>}
                   </div>
 
                   {renderSingleField('sign_name')}
-                  {renderSingleField('privacy_agree')}
-                  {renderSingleField('sensitive_agree')}
-                  {renderSingleField('student_signature_shading')}
-                  {renderSingleField('guardian_name_shading')}
-                  {renderSingleField('guardian_signature_shading')}
-                </div>
-              </div>
-
-              {/* 카테고리 5: 👨‍🏫 담임교사 확인 및 처리 */}
-              <div className="form-category-card">
-                <div className="category-title">
-                  <div className="category-title-icon"><UserCheck size={18} /></div>
-                  <span>👨‍🏫 5. 담임교사 확인 및 처리</span>
-                </div>
-                <div className="form-grid">
-                  {renderSingleField('teacher_opinion_reason')}
-                  {renderSingleField('teacher_proof_check')}
+                  {renderSingleField('guardian_name')}
 
                   <div className="form-group">
-                    <label className="form-label">
-                      담임 확인 일자 <span className="badge-blue">🔵 필수</span>
-                    </label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <input
-                        type="text"
-                        className="form-input"
-                        style={{ width: '80px', textAlign: 'center' }}
-                        placeholder="9"
-                        value={formData.teacher_confirm_month || ''}
-                        onChange={(e) => handleInputChange('teacher_confirm_month', e.target.value)}
-                      />
-                      <span>월</span>
-                      <input
-                        type="text"
-                        className="form-input"
-                        style={{ width: '80px', textAlign: 'center' }}
-                        placeholder="5"
-                        value={formData.teacher_confirm_day || ''}
-                        onChange={(e) => handleInputChange('teacher_confirm_day', e.target.value)}
-                      />
-                      <span>일</span>
-                    </div>
+                    <SignaturePad
+                      label="본인(학생) 자필 서명"
+                      roleLabel="학생"
+                      value={formData.student_signature || ''}
+                      onChange={(val) => handleInputChange('student_signature', val)}
+                      error={fieldErrors.student_signature}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <SignaturePad
+                      label="보호자(법정대리인) 자필 서명"
+                      roleLabel="학부모"
+                      value={formData.guardian_signature || ''}
+                      onChange={(val) => handleInputChange('guardian_signature', val)}
+                      error={fieldErrors.guardian_signature}
+                    />
                   </div>
 
-                  {renderSingleField('teacher_name')}
-                  {renderSingleField('teacher_signature_shading')}
+                  {renderSingleField('privacy_agree')}
+                  {renderSingleField('sensitive_agree')}
                 </div>
-              </div>
+              </section>
+
+              <section className={`form-section ${!isDirectMode ? 'section-deferred' : ''}`}>
+                <div className="section-bar">
+                  <UserCheck size={17} />
+                  <h3>5. 담임교사 확인 및 서명</h3>
+                </div>
+                {!isDirectMode ? (
+                  <p className="deferred-desc">
+                    2단계 서명 모드에서는 제출 완료 후 담임교사가 <strong>교사 서명함</strong>에서 확인 방법·내용과 담임 자필 서명을 입력해 최종 PDF를 완성합니다.
+                  </p>
+                ) : (
+                  <div className="form-grid">
+                    {renderSingleField('teacher_opinion_reason')}
+                    {renderSingleField('teacher_proof_check')}
+
+                    <div className="form-group">
+                      <label className="form-label">
+                        담임 확인 일자 <span className="badge-required">필수</span>
+                        <span className="label-helper">결석 종료일로부터 5일 이내</span>
+                      </label>
+                      <div className="date-pair">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          className={`form-input date-num ${fieldErrors.teacher_confirm_day ? 'error' : ''}`}
+                          placeholder="9"
+                          value={formData.teacher_confirm_month || ''}
+                          onChange={(e) => handleInputChange('teacher_confirm_month', e.target.value)}
+                        />
+                        <span>월</span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          className={`form-input date-num ${fieldErrors.teacher_confirm_day ? 'error' : ''}`}
+                          placeholder="5"
+                          value={formData.teacher_confirm_day || ''}
+                          onChange={(e) => handleInputChange('teacher_confirm_day', e.target.value)}
+                        />
+                        <span>일</span>
+                        <button
+                          type="button"
+                          className="btn-inline"
+                          onClick={() => fillToday('teacher_confirm_month', 'teacher_confirm_day')}
+                        >
+                          오늘 날짜
+                        </button>
+                      </div>
+                      {fieldErrors.teacher_confirm_day && (
+                        <div className="error-text">{fieldErrors.teacher_confirm_day}</div>
+                      )}
+                    </div>
+
+                    {renderSingleField('teacher_name')}
+
+                    <div className="form-group full-width">
+                      <SignaturePad
+                        label="담임교사 자필 서명"
+                        roleLabel="담임교사"
+                        value={formData.teacher_signature || ''}
+                        onChange={(val) => handleInputChange('teacher_signature', val)}
+                        error={fieldErrors.teacher_signature}
+                        enableTeacherPreset
+                      />
+                    </div>
+                  </div>
+                )}
+              </section>
             </>
           )}
 
-          {/* 하단 액션 버튼 */}
           <div className="form-actions">
             <button
               type="button"
               className="btn btn-secondary"
               onClick={() => initFormState(selectedTemplate)}
+              disabled={isSubmitting}
             >
-              <RefreshCw size={18} /> 내용 초기화
+              <RefreshCw size={16} /> 내용 초기화
             </button>
 
-            <button type="submit" className="btn btn-primary" disabled={isGenerating}>
-              {isGenerating ? (
-                <>PDF 완성 생성 중...</>
+            <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+              {isSubmitting ? (
+                '처리 및 저장 중...'
+              ) : isDirectMode ? (
+                <>
+                  <Download size={17} /> 최종 PDF 완성 및 드라이브 저장
+                </>
               ) : (
                 <>
-                  <Download size={18} /> {selectedTemplate.name} 완성 및 PDF 출력
+                  <Send size={17} /> 서명 제출 및 담임 확인 요청
                 </>
               )}
             </button>
           </div>
-
-          {/* PDF 미리보기 및 다운로드 링크 박스 */}
-          {pdfPreviewUrl && (
-            <div
-              style={{
-                marginTop: '32px',
-                padding: '24px',
-                background: '#f0fdf4',
-                border: '1.5px solid #34d399',
-                borderRadius: '14px',
-                boxShadow: '0 4px 12px rgba(16, 185, 129, 0.1)'
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  color: '#047857',
-                  fontWeight: 'bold',
-                  fontSize: '1.05rem'
-                }}
-              >
-                <CheckCircle size={22} /> 완벽한 {selectedTemplate.name} PDF가 출력되었습니다!
-              </div>
-              <p style={{ marginTop: '6px', color: '#065f46', fontSize: '0.9rem' }}>
-                영서중학교 표준 규격 서식에 맞추어 해당 단일 페이지만 완벽하게 출력되었습니다.
-              </p>
-              <div style={{ marginTop: '16px' }}>
-                <a
-                  href={pdfPreviewUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-secondary"
-                  style={{ display: 'inline-flex', fontSize: '0.9rem' }}
-                >
-                  <Eye size={16} /> 브라우저에서 완성된 PDF 확인하기
-                </a>
-              </div>
-            </div>
-          )}
         </form>
       )}
     </div>

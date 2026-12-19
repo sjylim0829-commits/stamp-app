@@ -2,7 +2,8 @@
   {
     "id": "2026_absence_report",
     "name": "2026학년도 결석신고서",
-    "description": "2026학년도 결석신고서 (질병/인정 결석, 개인정보·민감정보 동의 체크)",
+    "short_name": "결석신고서",
+    "description": "질병·인정 결석신고서 (학생·보호자·담임 웹 자필 서명 및 개인정보 동의)",
     "pdf_filename": "2026_absence_report_base.pdf",
     "page_count": 1,
     "page_index": 0,
@@ -18,7 +19,8 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "3"
+        "section": "student_parent",
+        "placeholder": "2"
       },
       {
         "id": "class_num",
@@ -31,7 +33,8 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "2"
+        "section": "student_parent",
+        "placeholder": "3"
       },
       {
         "id": "student_num",
@@ -44,20 +47,22 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "15"
+        "section": "student_parent",
+        "placeholder": "14"
       },
       {
         "id": "student_name",
-        "label": "학생 이름",
+        "label": "학생 성명",
         "page": 0,
         "x": 432.0,
         "y": 133.0,
-        "width": 62.0,
+        "width": 66.0,
         "height": 18.0,
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "홍길동"
+        "section": "student_parent",
+        "placeholder": "김서연"
       },
       {
         "id": "absence_type",
@@ -70,7 +75,8 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "질병 또는 인정"
+        "section": "student_parent",
+        "placeholder": "질병"
       },
       {
         "id": "start_month",
@@ -83,6 +89,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "9"
       },
       {
@@ -96,6 +103,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "1"
       },
       {
@@ -109,6 +117,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "9"
       },
       {
@@ -122,6 +131,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "3"
       },
       {
@@ -135,6 +145,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "3"
       },
       {
@@ -148,11 +159,12 @@
         "font_size": 10.5,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "독감 및 고열"
+        "section": "student_parent",
+        "placeholder": "독감 및 고열로 인한 병원 진료"
       },
       {
         "id": "proof_1",
-        "label": "증빙서류 1: 진단서 (O표)",
+        "label": "증빙서류 1: 진단서 또는 의사소견서",
         "page": 0,
         "x": 508.0,
         "y": 393.0,
@@ -161,11 +173,12 @@
         "font_size": 11.0,
         "required": false,
         "color_tag": "yellow",
+        "section": "student_parent",
         "placeholder": "O"
       },
       {
         "id": "proof_2",
-        "label": "증빙서류 2: 처방전/약봉투 (O표)",
+        "label": "증빙서류 2: 병원처방전 / 진료확인서 / 약봉투",
         "page": 0,
         "x": 586.0,
         "y": 427.0,
@@ -174,11 +187,12 @@
         "font_size": 11.0,
         "required": false,
         "color_tag": "yellow",
+        "section": "student_parent",
         "placeholder": "O"
       },
       {
         "id": "proof_3",
-        "label": "증빙서류 3: SNS/문자메시지 (O표)",
+        "label": "증빙서류 3: SNS 또는 문자메시지",
         "page": 0,
         "x": 482.0,
         "y": 461.0,
@@ -187,11 +201,12 @@
         "font_size": 11.0,
         "required": false,
         "color_tag": "yellow",
+        "section": "student_parent",
         "placeholder": "O"
       },
       {
         "id": "proof_4_etc",
-        "label": "증빙서류 4: 기타 내용 작성",
+        "label": "증빙서류 4: 기타 증빙 내용",
         "page": 0,
         "x": 348.0,
         "y": 490.0,
@@ -200,6 +215,7 @@
         "font_size": 10.5,
         "required": false,
         "color_tag": "yellow",
+        "section": "student_parent",
         "placeholder": "진료확인서"
       },
       {
@@ -213,6 +229,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "9"
       },
       {
@@ -226,63 +243,70 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "4"
       },
       {
         "id": "sign_name",
-        "label": "학생 이름 서명",
+        "label": "본인(학생) 성명",
         "page": 0,
         "x": 338.0,
         "y": 456.0,
-        "width": 60.0,
+        "width": 62.0,
         "height": 18.0,
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "홍길동"
+        "section": "student_parent",
+        "placeholder": "김서연"
       },
       {
-        "id": "student_signature_shading",
-        "label": "본인 서명란 음영",
+        "id": "student_signature",
+        "label": "본인(학생) 자필 서명",
         "page": 0,
-        "x": 403.0,
-        "y": 454.0,
-        "width": 38.0,
-        "height": 18.0,
+        "x": 406.0,
+        "y": 451.0,
+        "width": 84.0,
+        "height": 22.0,
         "font_size": 11.0,
-        "required": false,
-        "color_tag": "green",
-        "handwriting_shading": true
+        "required": true,
+        "color_tag": "signature",
+        "field_type": "signature",
+        "signer_role": "student",
+        "section": "student_parent"
       },
       {
-        "id": "guardian_name_shading",
-        "label": "보호자 성명란 음영",
+        "id": "guardian_name",
+        "label": "보호자(법정대리인) 성명",
         "page": 0,
         "x": 338.0,
-        "y": 476.0,
-        "width": 55.0,
+        "y": 475.5,
+        "width": 62.0,
         "height": 18.0,
         "font_size": 11.0,
-        "required": false,
-        "color_tag": "green",
-        "handwriting_shading": true
+        "required": true,
+        "color_tag": "blue",
+        "section": "student_parent",
+        "placeholder": "김민수"
       },
       {
-        "id": "guardian_signature_shading",
-        "label": "보호자 서명란 음영",
+        "id": "guardian_signature",
+        "label": "보호자(법정대리인) 자필 서명",
         "page": 0,
-        "x": 403.0,
-        "y": 476.0,
-        "width": 38.0,
-        "height": 18.0,
+        "x": 406.0,
+        "y": 472.5,
+        "width": 84.0,
+        "height": 22.0,
         "font_size": 11.0,
-        "required": false,
-        "color_tag": "green",
-        "handwriting_shading": true
+        "required": true,
+        "color_tag": "signature",
+        "field_type": "signature",
+        "signer_role": "guardian",
+        "section": "student_parent"
       },
       {
         "id": "privacy_agree",
-        "label": "개인정보 수집 이용 동의 (체크 시 V)",
+        "label": "개인정보 수집·이용 동의",
         "page": 0,
         "x": 268.0,
         "y": 508.0,
@@ -291,11 +315,12 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "V"
       },
       {
         "id": "sensitive_agree",
-        "label": "민감정보 수집 이용 동의 (체크 시 V)",
+        "label": "민감정보 수집·이용 동의",
         "page": 0,
         "x": 268.0,
         "y": 580.0,
@@ -304,6 +329,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "V"
       },
       {
@@ -317,20 +343,22 @@
         "font_size": 10.5,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "전화 통화로 확인"
+        "section": "teacher",
+        "placeholder": "학부모 전화 통화 및 처방전 확인"
       },
       {
         "id": "teacher_proof_check",
-        "label": "담임 확인 내용",
+        "label": "전화 혹은 문자 메시지 확인 내용",
         "page": 0,
         "x": 305.0,
         "y": 731.0,
-        "width": 156.0,
+        "width": 180.0,
         "height": 18.0,
         "font_size": 10.5,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "학부모와 유선 통화"
+        "section": "teacher",
+        "placeholder": "보호자와 유선 통화하여 사유 확인"
       },
       {
         "id": "teacher_confirm_month",
@@ -343,6 +371,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "teacher",
         "placeholder": "9"
       },
       {
@@ -356,6 +385,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "teacher",
         "placeholder": "5"
       },
       {
@@ -364,73 +394,128 @@
         "page": 0,
         "x": 346.0,
         "y": 781.0,
-        "width": 66.0,
+        "width": 68.0,
         "height": 18.0,
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "김담임"
+        "section": "teacher",
+        "placeholder": "박지훈"
       },
       {
-        "id": "teacher_signature_shading",
-        "label": "담임 서명란 음영",
+        "id": "teacher_signature",
+        "label": "담임교사 자필 서명",
         "page": 0,
         "x": 420.0,
-        "y": 781.0,
-        "width": 38.0,
-        "height": 18.0,
+        "y": 777.0,
+        "width": 86.0,
+        "height": 25.0,
         "font_size": 11.0,
-        "required": false,
-        "color_tag": "green",
-        "handwriting_shading": true
+        "required": true,
+        "color_tag": "signature",
+        "field_type": "signature",
+        "signer_role": "teacher",
+        "section": "teacher"
       }
     ]
   },
   {
     "id": "2026_field_trip_domestic",
     "name": "2026학년도 교외 체험학습(국내) 신청서",
-    "description": "교외 체험학습(국내) 신청서 - 담임, 학년부장 결재란 표준 서식 (1페이지 출력)",
+    "short_name": "교외체험학습_국내",
+    "description": "국내 교외 체험학습 신청서 (학생·학부모·담임 결재 웹 자필 서명)",
     "pdf_filename": "2026_field_trip_base.pdf",
     "page_count": 1,
     "page_index": 0,
     "fields": [
       {
+        "id": "approval_month",
+        "label": "결재 월",
+        "page": 0,
+        "x": 331.0,
+        "y": 144.5,
+        "width": 23.0,
+        "height": 22.0,
+        "font_size": 10.5,
+        "align": "right",
+        "required": true,
+        "color_tag": "blue",
+        "section": "teacher",
+        "placeholder": "4"
+      },
+      {
+        "id": "approval_day",
+        "label": "결재 일",
+        "page": 0,
+        "x": 361.0,
+        "y": 144.5,
+        "width": 23.0,
+        "height": 22.0,
+        "font_size": 10.5,
+        "align": "left",
+        "required": true,
+        "color_tag": "blue",
+        "section": "teacher",
+        "placeholder": "25"
+      },
+      {
+        "id": "teacher_signature",
+        "label": "담임 결재 서명",
+        "page": 0,
+        "x": 388.0,
+        "y": 136.0,
+        "width": 49.0,
+        "height": 31.0,
+        "font_size": 11.0,
+        "required": true,
+        "color_tag": "signature",
+        "field_type": "signature",
+        "signer_role": "teacher",
+        "section": "teacher"
+      },
+      {
         "id": "grade",
         "label": "학년",
         "page": 0,
-        "x": 160.0,
+        "x": 185.0,
         "y": 196.0,
-        "width": 25.0,
-        "height": 18.0,
+        "width": 22.0,
+        "height": 20.0,
         "font_size": 11.0,
+        "align": "right",
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "2"
       },
       {
         "id": "class_num",
         "label": "반",
         "page": 0,
-        "x": 215.0,
+        "x": 238.0,
         "y": 196.0,
-        "width": 20.0,
-        "height": 18.0,
+        "width": 24.0,
+        "height": 20.0,
         "font_size": 11.0,
+        "align": "right",
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "3"
       },
       {
         "id": "student_num",
         "label": "번",
         "page": 0,
-        "x": 265.0,
+        "x": 285.0,
         "y": 196.0,
-        "width": 20.0,
-        "height": 18.0,
+        "width": 26.0,
+        "height": 20.0,
         "font_size": 11.0,
+        "align": "right",
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "14"
       },
       {
@@ -444,7 +529,8 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "홍길동"
+        "section": "student_parent",
+        "placeholder": "김서연"
       },
       {
         "id": "address",
@@ -457,7 +543,8 @@
         "font_size": 10.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "서울시 구로구 구로동"
+        "section": "student_parent",
+        "placeholder": "서울특별시 구로구 구로동"
       },
       {
         "id": "phone",
@@ -470,7 +557,8 @@
         "font_size": 10.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "010-1234-5678"
+        "section": "student_parent",
+        "placeholder": "010-2345-6789"
       },
       {
         "id": "start_month",
@@ -483,6 +571,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "5"
       },
       {
@@ -496,7 +585,8 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "1"
+        "section": "student_parent",
+        "placeholder": "6"
       },
       {
         "id": "end_month",
@@ -509,6 +599,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "5"
       },
       {
@@ -522,7 +613,8 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "4"
+        "section": "student_parent",
+        "placeholder": "8"
       },
       {
         "id": "days_count",
@@ -535,7 +627,8 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "2"
+        "section": "student_parent",
+        "placeholder": "3"
       },
       {
         "id": "location",
@@ -548,7 +641,8 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "제주도 일대"
+        "section": "student_parent",
+        "placeholder": "경주 역사유적지구 일대"
       },
       {
         "id": "study_plan",
@@ -562,7 +656,8 @@
         "multiline": true,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "1. 제주의 화산 지형과 자연유산 탐방\n2. 제주 역사문화 유적지 방문"
+        "section": "student_parent",
+        "placeholder": "1. 신라 문화유산(불국사·석굴암·국립경주박물관) 답사\n2. 유적지별 건축 양식 관찰 기록 및 탐방 보고서 작성"
       },
       {
         "id": "submit_month",
@@ -575,6 +670,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "4"
       },
       {
@@ -588,107 +684,166 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "25"
+        "section": "student_parent",
+        "placeholder": "29"
       },
       {
         "id": "student_name_sign",
-        "label": "학생 성명 서명",
+        "label": "학생 성명",
         "page": 0,
-        "x": 415.0,
+        "x": 405.0,
         "y": 617.0,
-        "width": 80.0,
+        "width": 58.0,
         "height": 18.0,
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "홍길동"
+        "section": "student_parent",
+        "placeholder": "김서연"
       },
       {
-        "id": "student_sign_shading",
-        "label": "학생 서명 음영",
+        "id": "student_signature",
+        "label": "학생 자필 서명",
         "page": 0,
-        "x": 475.0,
-        "y": 617.0,
-        "width": 30.0,
-        "height": 18.0,
+        "x": 456.0,
+        "y": 614.0,
+        "width": 56.0,
+        "height": 20.0,
         "font_size": 11.0,
-        "required": false,
-        "color_tag": "green",
-        "handwriting_shading": true
+        "required": true,
+        "color_tag": "signature",
+        "field_type": "signature",
+        "signer_role": "student",
+        "section": "student_parent"
       },
       {
         "id": "parent_name_sign",
-        "label": "학부모 성명 서명",
+        "label": "학부모 성명",
         "page": 0,
-        "x": 415.0,
+        "x": 405.0,
         "y": 637.0,
-        "width": 80.0,
+        "width": 58.0,
         "height": 18.0,
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "홍판서"
+        "section": "student_parent",
+        "placeholder": "김민수"
       },
       {
-        "id": "parent_sign_shading",
-        "label": "학부모 서명 음영",
+        "id": "guardian_signature",
+        "label": "학부모 자필 서명",
         "page": 0,
-        "x": 475.0,
-        "y": 637.0,
-        "width": 30.0,
-        "height": 18.0,
+        "x": 456.0,
+        "y": 635.0,
+        "width": 56.0,
+        "height": 20.0,
         "font_size": 11.0,
-        "required": false,
-        "color_tag": "green",
-        "handwriting_shading": true
+        "required": true,
+        "color_tag": "signature",
+        "field_type": "signature",
+        "signer_role": "guardian",
+        "section": "student_parent"
       }
     ]
   },
   {
     "id": "2026_field_trip_overseas",
     "name": "2026학년도 교외 체험학습(해외) 신청서",
-    "description": "교외 체험학습(해외) 신청서 - 담임, 학년부장, 교감 결재란 표준 서식 (1페이지 출력)",
+    "short_name": "교외체험학습_해외",
+    "description": "해외 교외 체험학습 신청서 (학생·학부모·담임 결재 웹 자필 서명)",
     "pdf_filename": "2026_field_trip_base.pdf",
     "page_count": 1,
     "page_index": 1,
     "fields": [
       {
+        "id": "approval_month",
+        "label": "결재 월",
+        "page": 1,
+        "x": 296.0,
+        "y": 144.5,
+        "width": 21.0,
+        "height": 22.0,
+        "font_size": 10.5,
+        "align": "right",
+        "required": true,
+        "color_tag": "blue",
+        "section": "teacher",
+        "placeholder": "7"
+      },
+      {
+        "id": "approval_day",
+        "label": "결재 일",
+        "page": 1,
+        "x": 323.0,
+        "y": 144.5,
+        "width": 21.0,
+        "height": 22.0,
+        "font_size": 10.5,
+        "align": "left",
+        "required": true,
+        "color_tag": "blue",
+        "section": "teacher",
+        "placeholder": "9"
+      },
+      {
+        "id": "teacher_signature",
+        "label": "담임 결재 서명",
+        "page": 1,
+        "x": 348.0,
+        "y": 136.0,
+        "width": 44.0,
+        "height": 31.0,
+        "font_size": 11.0,
+        "required": true,
+        "color_tag": "signature",
+        "field_type": "signature",
+        "signer_role": "teacher",
+        "section": "teacher"
+      },
+      {
         "id": "grade",
         "label": "학년",
         "page": 1,
-        "x": 160.0,
+        "x": 185.0,
         "y": 196.0,
-        "width": 20.0,
-        "height": 18.0,
+        "width": 22.0,
+        "height": 20.0,
         "font_size": 11.0,
+        "align": "right",
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "2"
       },
       {
         "id": "class_num",
         "label": "반",
         "page": 1,
-        "x": 215.0,
+        "x": 238.0,
         "y": 196.0,
-        "width": 20.0,
-        "height": 18.0,
+        "width": 24.0,
+        "height": 20.0,
         "font_size": 11.0,
+        "align": "right",
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "3"
       },
       {
         "id": "student_num",
         "label": "번",
         "page": 1,
-        "x": 265.0,
+        "x": 285.0,
         "y": 196.0,
-        "width": 20.0,
-        "height": 18.0,
+        "width": 26.0,
+        "height": 20.0,
         "font_size": 11.0,
+        "align": "right",
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "14"
       },
       {
@@ -702,7 +857,8 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "홍길동"
+        "section": "student_parent",
+        "placeholder": "김서연"
       },
       {
         "id": "address",
@@ -715,7 +871,8 @@
         "font_size": 10.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "서울시 구로구 구로동"
+        "section": "student_parent",
+        "placeholder": "서울특별시 구로구 구로동"
       },
       {
         "id": "phone",
@@ -728,7 +885,8 @@
         "font_size": 10.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "010-1234-5678"
+        "section": "student_parent",
+        "placeholder": "010-2345-6789"
       },
       {
         "id": "start_month",
@@ -741,6 +899,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "7"
       },
       {
@@ -754,6 +913,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "15"
       },
       {
@@ -767,6 +927,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "7"
       },
       {
@@ -780,6 +941,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "20"
       },
       {
@@ -793,6 +955,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "4"
       },
       {
@@ -806,7 +969,8 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "일본 오사카 및 교토"
+        "section": "student_parent",
+        "placeholder": "일본 교토·오사카 역사문화지구"
       },
       {
         "id": "study_plan",
@@ -820,7 +984,8 @@
         "multiline": true,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "1. 일본 역사 유적지 탐방\n2. 글로벌 다문화 이해"
+        "section": "student_parent",
+        "placeholder": "1. 교토 전통 건축 및 박물관 탐방\n2. 현지 생활문화 비교 관찰 및 일지 작성"
       },
       {
         "id": "submit_month",
@@ -833,6 +998,7 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "7"
       },
       {
@@ -846,59 +1012,66 @@
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
+        "section": "student_parent",
         "placeholder": "8"
       },
       {
         "id": "student_name_sign",
-        "label": "학생 성명 서명",
+        "label": "학생 성명",
         "page": 1,
-        "x": 415.0,
+        "x": 405.0,
         "y": 617.0,
-        "width": 80.0,
+        "width": 58.0,
         "height": 18.0,
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "홍길동"
+        "section": "student_parent",
+        "placeholder": "김서연"
       },
       {
-        "id": "student_sign_shading",
-        "label": "학생 서명 음영",
+        "id": "student_signature",
+        "label": "학생 자필 서명",
         "page": 1,
-        "x": 475.0,
-        "y": 617.0,
-        "width": 30.0,
-        "height": 18.0,
+        "x": 456.0,
+        "y": 614.0,
+        "width": 56.0,
+        "height": 20.0,
         "font_size": 11.0,
-        "required": false,
-        "color_tag": "green",
-        "handwriting_shading": true
+        "required": true,
+        "color_tag": "signature",
+        "field_type": "signature",
+        "signer_role": "student",
+        "section": "student_parent"
       },
       {
         "id": "parent_name_sign",
-        "label": "학부모 성명 서명",
+        "label": "학부모 성명",
         "page": 1,
-        "x": 415.0,
+        "x": 405.0,
         "y": 637.0,
-        "width": 80.0,
+        "width": 58.0,
         "height": 18.0,
         "font_size": 11.0,
         "required": true,
         "color_tag": "blue",
-        "placeholder": "홍판서"
+        "section": "student_parent",
+        "placeholder": "김민수"
       },
       {
-        "id": "parent_sign_shading",
-        "label": "학부모 서명 음영",
+        "id": "guardian_signature",
+        "label": "학부모 자필 서명",
         "page": 1,
-        "x": 475.0,
-        "y": 637.0,
-        "width": 30.0,
-        "height": 18.0,
+        "x": 456.0,
+        "y": 635.0,
+        "width": 56.0,
+        "height": 20.0,
         "font_size": 11.0,
-        "required": false,
-        "color_tag": "green",
-        "handwriting_shading": true
+        "required": true,
+        "color_tag": "signature",
+        "field_type": "signature",
+        "signer_role": "guardian",
+        "section": "student_parent"
       }
     ]
   }

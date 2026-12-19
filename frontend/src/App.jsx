@@ -1,19 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import FormFiller from './components/FormFiller';
+import TeacherInbox from './components/TeacherInbox';
+import DriveSettings from './components/DriveSettings';
 import TemplateEditor from './components/TemplateEditor';
 import SchoolHolidayManager from './components/SchoolHolidayManager';
 import {
   Stamp,
   FileCheck,
+  Inbox,
+  Settings,
   Lock,
   Unlock,
   ShieldCheck,
   Calendar,
   Layers,
-  Sparkles
+  HardDrive,
+  LogOut
 } from 'lucide-react';
 
-const ADMIN_PASSWORD = '661227';
+const FALLBACK_ADMIN_PASSWORD = '661227';
+const SESSION_PW_KEY = 'stamp_admin_session_pw_v2';
 const API_BASE = import.meta.env.PROD ? '' : 'http://localhost:8000';
 
 const FALLBACK_DEFAULT_HOLIDAYS = [
@@ -24,234 +30,344 @@ const FALLBACK_DEFAULT_HOLIDAYS = [
   { id: 'sh_20261119', date: '2026-11-19', name: '대학수학능력시험일', type: '수능일', memo: '수능 시험장 운영' }
 ];
 
+function readInitialQueryParams() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
+    const id = params.get('id') || '';
+    if (tab === 'teacher' || tab === 'admin' || tab === 'fill') {
+      return { tab, id };
+    }
+    return { tab: 'fill', id: '' };
+  } catch {
+    return { tab: 'fill', id: '' };
+  }
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState('fill'); // 'fill' | 'holidays' | 'templates'
+  const initialQuery = readInitialQueryParams();
+  const [activeTab, setActiveTab] = useState(initialQuery.tab); // 'fill' | 'teacher' | 'admin'
+  const [adminSubTab, setAdminSubTab] = useState('drive'); // 'drive' | 'holidays' | 'templates'
+  const [deepLinkSubmissionId, setDeepLinkSubmissionId] = useState(initialQuery.id);
+
   const [templates, setTemplates] = useState([]);
   const [schoolHolidays, setSchoolHolidays] = useState([]);
+  const [driveStatus, setDriveStatus] = useState(null);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const [loading, setLoading] = useState(true);
-  const [isAdminUnlocked, setIsAdminUnlocked] = useState(false);
-  const [adminPassword, setAdminPassword] = useState('');
-  const [passwordError, setPasswordError] = useState('');
 
-  const handleAdminUnlock = (e) => {
-    e.preventDefault();
-    if (adminPassword === ADMIN_PASSWORD) {
-      setIsAdminUnlocked(true);
-      setPasswordError('');
-      setAdminPassword('');
-    } else {
-      setPasswordError('비밀번호가 올바르지 않습니다.');
+  const [verifiedPassword, setVerifiedPassword] = useState(() => {
+    try {
+      return sessionStorage.getItem(SESSION_PW_KEY) || '';
+    } catch {
+      return '';
     }
-  };
+  });
+  const [passwordInput, setPasswordInput] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [verifyingAuth, setVerifyingAuth] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
 
-  const fetchTemplates = async () => {
+  const isTeacherUnlocked = Boolean(verifiedPassword);
+
+  const fetchTemplates = useCallback(async () => {
     try {
       const res = await fetch(`${API_BASE}/api/templates`);
       if (res.ok) {
         const data = await res.json();
         setTemplates(data);
         localStorage.setItem('stamp_templates', JSON.stringify(data));
-        if (data.length > 0 && !selectedTemplateId) {
-          setSelectedTemplateId(data[0].id);
-        }
-      } else {
-        const local = localStorage.getItem('stamp_templates');
-        if (local) {
-          const parsed = JSON.parse(local);
-          setTemplates(parsed);
-          if (parsed.length > 0 && !selectedTemplateId) setSelectedTemplateId(parsed[0].id);
-        }
+        setSelectedTemplateId((prev) => prev || (data[0]?.id || ''));
+        return;
       }
     } catch (err) {
-      console.warn('Failed to fetch templates from backend, trying localStorage:', err);
+      console.warn('Failed to fetch templates:', err);
+    }
+    try {
       const local = localStorage.getItem('stamp_templates');
       if (local) {
         const parsed = JSON.parse(local);
         setTemplates(parsed);
-        if (parsed.length > 0 && !selectedTemplateId) setSelectedTemplateId(parsed[0].id);
+        setSelectedTemplateId((prev) => prev || (parsed[0]?.id || ''));
       }
+    } catch {
+      // ignore
     }
-  };
+  }, []);
 
-  const fetchSchoolHolidays = async () => {
+  const fetchSchoolHolidays = useCallback(async () => {
     try {
       const res = await fetch(`${API_BASE}/api/school-holidays`);
       if (res.ok) {
         const data = await res.json();
         setSchoolHolidays(data);
         localStorage.setItem('stamp_school_holidays', JSON.stringify(data));
-      } else {
-        const local = localStorage.getItem('stamp_school_holidays');
-        if (local) {
-          setSchoolHolidays(JSON.parse(local));
-        } else {
-          setSchoolHolidays(FALLBACK_DEFAULT_HOLIDAYS);
-        }
+        return;
       }
     } catch (err) {
-      console.warn('Backend API connection failed, using local/fallback holidays:', err);
+      console.warn('Failed to fetch holidays:', err);
+    }
+    try {
       const local = localStorage.getItem('stamp_school_holidays');
-      if (local) {
-        setSchoolHolidays(JSON.parse(local));
-      } else {
-        setSchoolHolidays(FALLBACK_DEFAULT_HOLIDAYS);
+      setSchoolHolidays(local ? JSON.parse(local) : FALLBACK_DEFAULT_HOLIDAYS);
+    } catch {
+      setSchoolHolidays(FALLBACK_DEFAULT_HOLIDAYS);
+    }
+  }, []);
+
+  const fetchDriveStatus = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/drive/status`);
+      if (res.ok) {
+        const data = await res.json();
+        setDriveStatus(data);
       }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const fetchPendingCount = useCallback(
+    async (pw) => {
+      if (!pw) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/submissions?status=pending_teacher`, {
+          headers: { 'X-Admin-Password': pw }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setPendingCount((data.submissions || []).length);
+        } else if (res.status === 401) {
+          sessionStorage.removeItem(SESSION_PW_KEY);
+          setVerifiedPassword('');
+        }
+      } catch {
+        // ignore
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    let alive = true;
+    const init = async () => {
+      setLoading(true);
+      await Promise.all([fetchTemplates(), fetchSchoolHolidays(), fetchDriveStatus()]);
+      if (alive) setLoading(false);
+    };
+    init();
+    return () => {
+      alive = false;
+    };
+  }, [fetchTemplates, fetchSchoolHolidays, fetchDriveStatus]);
+
+  useEffect(() => {
+    if (verifiedPassword) {
+      fetchPendingCount(verifiedPassword);
+    }
+  }, [verifiedPassword, fetchPendingCount]);
+
+  const handleTeacherUnlock = async (e) => {
+    e.preventDefault();
+    const candidate = passwordInput.trim();
+    if (!candidate) return;
+
+    setVerifyingAuth(true);
+    setPasswordError('');
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: candidate })
+      });
+      if (res.ok) {
+        sessionStorage.setItem(SESSION_PW_KEY, candidate);
+        setVerifiedPassword(candidate);
+        setPasswordInput('');
+      } else {
+        setPasswordError('비밀번호가 올바르지 않습니다.');
+      }
+    } catch {
+      // 백엔드 미연결 로컬 폴백
+      if (candidate === FALLBACK_ADMIN_PASSWORD) {
+        sessionStorage.setItem(SESSION_PW_KEY, candidate);
+        setVerifiedPassword(candidate);
+        setPasswordInput('');
+      } else {
+        setPasswordError('비밀번호가 올바르지 않습니다.');
+      }
+    } finally {
+      setVerifyingAuth(false);
     }
   };
 
-  const initData = async () => {
-    setLoading(true);
-    await Promise.all([fetchTemplates(), fetchSchoolHolidays()]);
-    setLoading(false);
+  const handleLock = () => {
+    sessionStorage.removeItem(SESSION_PW_KEY);
+    setVerifiedPassword('');
+    setPendingCount(0);
+    setActiveTab('fill');
   };
 
-  useEffect(() => {
-    initData();
-  }, []);
-
-  const handleTabClick = (tabKey) => {
-    setActiveTab(tabKey);
+  const handleSubmissionCreated = (sub) => {
+    if (sub?.status === 'pending_teacher' && isTeacherUnlocked) {
+      setPendingCount((c) => c + 1);
+    }
   };
 
-  const isManagementTab = activeTab === 'holidays' || activeTab === 'templates';
+  const needsAuth = activeTab === 'teacher' || activeTab === 'admin';
 
   return (
     <div className="app-container">
-      {/* Top Header Bar */}
+      {/* Top Header */}
       <header className="app-header">
         <div className="logo-section">
           <div className="logo-badge">
-            <Stamp size={26} />
+            <Stamp size={22} />
           </div>
           <div>
             <h1 className="logo-title">스탬프 (Stamp)</h1>
-            <p className="logo-subtitle">학교 서식 자동 완성 & PDF 표준 출력 에이전트</p>
+            <p className="logo-subtitle">학교 서식 웹 자필 서명 · PDF 자동 완성 · Google Drive 저장</p>
           </div>
         </div>
 
-        <nav className="nav-tabs">
+        <nav className="nav-tabs" aria-label="주요 메뉴">
           <button
+            type="button"
             className={`nav-tab ${activeTab === 'fill' ? 'active' : ''}`}
-            onClick={() => handleTabClick('fill')}
+            onClick={() => setActiveTab('fill')}
           >
-            <FileCheck size={18} /> 양식 작성 및 출력
-          </button>
-          
-          <button
-            className={`nav-tab ${activeTab === 'holidays' ? 'active' : ''}`}
-            onClick={() => handleTabClick('holidays')}
-          >
-            <Calendar size={18} /> 학교 휴업일 관리
-            {!isAdminUnlocked && <Lock size={14} style={{ opacity: 0.6 }} />}
+            <FileCheck size={16} />
+            <span>양식 작성·서명</span>
           </button>
 
           <button
-            className={`nav-tab ${activeTab === 'templates' ? 'active' : ''}`}
-            onClick={() => handleTabClick('templates')}
+            type="button"
+            className={`nav-tab ${activeTab === 'teacher' ? 'active' : ''}`}
+            onClick={() => setActiveTab('teacher')}
           >
-            <Layers size={18} /> 템플릿 관리
-            {!isAdminUnlocked && <Lock size={14} style={{ opacity: 0.6 }} />}
+            <Inbox size={16} />
+            <span>교사 서명함</span>
+            {!isTeacherUnlocked ? (
+              <Lock size={13} className="tab-lock" />
+            ) : pendingCount > 0 ? (
+              <span className="tab-count tabular">{pendingCount}</span>
+            ) : null}
+          </button>
+
+          <button
+            type="button"
+            className={`nav-tab ${activeTab === 'admin' ? 'active' : ''}`}
+            onClick={() => setActiveTab('admin')}
+          >
+            <Settings size={16} />
+            <span>관리자 설정</span>
+            {!isTeacherUnlocked && <Lock size={13} className="tab-lock" />}
           </button>
         </nav>
       </header>
 
-      {/* Main Content Area */}
+      {/* Main Content */}
       <main className="main-card">
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '60px 0', color: '#64748b' }}>
-            <p style={{ fontSize: '1.1rem', fontWeight: 'bold' }}>양식 및 학교 학사 정보를 불러오는 중입니다...</p>
-          </div>
+          <div className="loading-state">서식과 학사 정보를 불러오는 중입니다...</div>
         ) : activeTab === 'fill' ? (
           <FormFiller
             templates={templates}
             selectedTemplateId={selectedTemplateId}
             onSelectTemplate={setSelectedTemplateId}
             schoolHolidays={schoolHolidays}
+            driveStatus={driveStatus}
+            onSubmissionCreated={handleSubmissionCreated}
             apiBase={API_BASE}
           />
-        ) : !isAdminUnlocked ? (
-          /* 관리자 비밀번호 잠금 화면 */
-          <div style={{ maxWidth: '440px', margin: '40px auto', textAlign: 'center' }}>
-            <div style={{
-              width: '76px', height: '76px', margin: '0 auto 20px',
-              background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
-              borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 6px 16px rgba(59, 130, 246, 0.15)',
-              color: '#2563eb'
-            }}>
-              <ShieldCheck size={36} />
+        ) : needsAuth && !isTeacherUnlocked ? (
+          <div className="auth-gate">
+            <div className="auth-icon-ring">
+              <ShieldCheck size={30} />
             </div>
-            <h2 style={{ fontSize: '1.35rem', fontWeight: '800', color: '#0f172a', marginBottom: '8px' }}>
-              🔒 관리자 전용 영역
-            </h2>
-            <p style={{ color: '#64748b', fontSize: '0.92rem', marginBottom: '28px', lineHeight: '1.6' }}>
-              학교 휴업일 및 템플릿 필드 매핑 설정은 관리자만 수정할 수 있습니다.<br/>
-              관리자 비밀번호를 입력해 주세요.
+            <h2>교사 · 관리자 전용 영역</h2>
+            <p>
+              제출된 서명 대기 문서 확인, 담임 서명 확정, Google Drive 연동 및 서식 설정은 교사 인증 후 이용할 수 있습니다.
             </p>
-            <form onSubmit={handleAdminUnlock} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <form onSubmit={handleTeacherUnlock} className="auth-form">
               <input
                 type="password"
-                className="form-input"
-                placeholder="관리자 비밀번호 입력"
-                value={adminPassword}
-                onChange={(e) => { setAdminPassword(e.target.value); setPasswordError(''); }}
-                style={{ textAlign: 'center', fontSize: '1.1rem', letterSpacing: '4px', padding: '14px 16px' }}
+                className="form-input auth-password-input"
+                placeholder="교사/관리자 비밀번호 입력"
+                value={passwordInput}
+                onChange={(e) => {
+                  setPasswordInput(e.target.value);
+                  setPasswordError('');
+                }}
                 autoFocus
               />
-              {passwordError && (
-                <div style={{
-                  padding: '10px 14px', background: '#fef2f2', border: '1px solid #fca5a5',
-                  borderRadius: '8px', color: '#dc2626', fontSize: '0.88rem', fontWeight: '700'
-                }}>
-                  ⚠️ {passwordError}
-                </div>
-              )}
-              <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }}>
-                <Unlock size={18} /> 관리자 잠금 해제
+              {passwordError && <div className="auth-error">{passwordError}</div>}
+              <button type="submit" className="btn btn-primary" disabled={verifyingAuth}>
+                <Unlock size={16} /> {verifyingAuth ? '확인 중...' : '인증하고 열기'}
               </button>
             </form>
           </div>
-        ) : (
-          /* 관리자 잠금 해제 후 관리 영역 */
+        ) : activeTab === 'teacher' ? (
           <div>
-            {/* 관리자 서브 탭 네비게이션 */}
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              background: '#f8fafc',
-              padding: '6px 8px',
-              borderRadius: '12px',
-              border: '1px solid #e2e8f0',
-              marginBottom: '28px'
-            }}>
-              <div style={{ display: 'flex', gap: '8px' }}>
+            <div className="admin-session-bar">
+              <div className="admin-session-title">
+                <Inbox size={18} />
+                <strong>교사 서명함</strong>
+                <span>학생·학부모가 제출한 서류를 검토하고 담임 자필 서명으로 최종 확정합니다.</span>
+              </div>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={handleLock}>
+                <LogOut size={14} /> 잠금
+              </button>
+            </div>
+            <TeacherInbox
+              adminPassword={verifiedPassword}
+              apiBase={API_BASE}
+              initialSelectedId={deepLinkSubmissionId}
+              onPendingCountChange={(cnt) => {
+                setPendingCount(cnt);
+                if (deepLinkSubmissionId) setDeepLinkSubmissionId('');
+              }}
+            />
+          </div>
+        ) : (
+          <div>
+            <div className="admin-subnav">
+              <div className="admin-subnav-tabs">
                 <button
                   type="button"
-                  onClick={() => setActiveTab('holidays')}
-                  className={`btn ${activeTab === 'holidays' ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ padding: '8px 18px', fontSize: '0.9rem' }}
+                  className={`subtab-btn ${adminSubTab === 'drive' ? 'active' : ''}`}
+                  onClick={() => setAdminSubTab('drive')}
                 >
-                  <Calendar size={16} /> 📅 학교 휴업일 등록·관리
+                  <HardDrive size={15} /> 드라이브 연동
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('templates')}
-                  className={`btn ${activeTab === 'templates' ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ padding: '8px 18px', fontSize: '0.9rem' }}
+                  className={`subtab-btn ${adminSubTab === 'holidays' ? 'active' : ''}`}
+                  onClick={() => setAdminSubTab('holidays')}
                 >
-                  <Layers size={16} /> 📋 서식 템플릿 필드 매핑
+                  <Calendar size={15} /> 학교 휴업일 관리
+                </button>
+                <button
+                  type="button"
+                  className={`subtab-btn ${adminSubTab === 'templates' ? 'active' : ''}`}
+                  onClick={() => setAdminSubTab('templates')}
+                >
+                  <Layers size={15} /> 서식 좌표 매핑
                 </button>
               </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#059669', fontSize: '0.84rem', fontWeight: '700', paddingRight: '12px' }}>
-                <Unlock size={14} /> 관리자 인증 완료
-              </div>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={handleLock}>
+                <LogOut size={14} /> 잠금
+              </button>
             </div>
 
-            {/* 활성 관리자 서브탭 컴포넌트 렌더링 */}
-            {activeTab === 'holidays' ? (
+            {adminSubTab === 'drive' ? (
+              <DriveSettings
+                adminPassword={verifiedPassword}
+                apiBase={API_BASE}
+                driveStatus={driveStatus}
+                onStatusUpdated={setDriveStatus}
+              />
+            ) : adminSubTab === 'holidays' ? (
               <SchoolHolidayManager
                 schoolHolidays={schoolHolidays}
                 onHolidaysUpdated={fetchSchoolHolidays}
