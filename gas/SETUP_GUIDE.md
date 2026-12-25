@@ -21,7 +21,7 @@ Vercel 대시보드(`stamp-app` 프로젝트 → **Settings → Environment Vari
 |---|---|
 | `STAMP_GAS_WEBAPP_URL` | 1단계에서 복사한 웹 앱 URL (`.../exec`) |
 | `STAMP_GAS_API_SECRET` | `Code.gs`에 설정한 `API_SECRET` 값 |
-| `STAMP_ADMIN_PASSWORD` *(선택)* | 교사 서명함/관리자 비밀번호 (미설정 시 기본값 `661227`) |
+| `STAMP_ADMIN_PASSWORD` *(필수)* | 교사 서명함/관리자 전용 비밀번호 (미설정 시 관리자 API가 비활성화됨) |
 
 ## 3. 자동 저장 폴더 구조 및 파일명 규칙
 - 루트 폴더: `2026_스탬프_제출서류/`

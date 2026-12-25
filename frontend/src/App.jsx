@@ -18,7 +18,6 @@ import {
   LogOut
 } from 'lucide-react';
 
-const FALLBACK_ADMIN_PASSWORD = '661227';
 const SESSION_PW_KEY = 'stamp_admin_session_pw_v2';
 const API_BASE = import.meta.env.PROD ? '' : 'http://localhost:8000';
 
@@ -184,18 +183,15 @@ export default function App() {
         sessionStorage.setItem(SESSION_PW_KEY, candidate);
         setVerifiedPassword(candidate);
         setPasswordInput('');
+      } else if (res.status === 503) {
+        setPasswordError('서버에 관리자 비밀번호 환경변수가 아직 설정되지 않았습니다.');
+      } else if (res.status === 429) {
+        setPasswordError('인증 시도가 너무 많습니다. 1분 후 다시 시도해 주세요.');
       } else {
         setPasswordError('비밀번호가 올바르지 않습니다.');
       }
     } catch {
-      // 백엔드 미연결 로컬 폴백
-      if (candidate === FALLBACK_ADMIN_PASSWORD) {
-        sessionStorage.setItem(SESSION_PW_KEY, candidate);
-        setVerifiedPassword(candidate);
-        setPasswordInput('');
-      } else {
-        setPasswordError('비밀번호가 올바르지 않습니다.');
-      }
+      setPasswordError('인증 서버와 통신할 수 없습니다. 네트워크 상태를 확인해 주세요.');
     } finally {
       setVerifyingAuth(false);
     }
@@ -369,12 +365,14 @@ export default function App() {
               />
             ) : adminSubTab === 'holidays' ? (
               <SchoolHolidayManager
+                adminPassword={verifiedPassword}
                 schoolHolidays={schoolHolidays}
                 onHolidaysUpdated={fetchSchoolHolidays}
                 apiBase={API_BASE}
               />
             ) : (
               <TemplateEditor
+                adminPassword={verifiedPassword}
                 templates={templates}
                 onTemplateUpdated={fetchTemplates}
                 apiBase={API_BASE}

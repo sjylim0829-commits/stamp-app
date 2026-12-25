@@ -24,7 +24,7 @@ import {
 const PDF_PAGE_WIDTH_PT = 595.28;
 const PDF_PAGE_HEIGHT_PT = 841.89;
 
-export default function TemplateEditor({ templates, onTemplateUpdated, apiBase = '' }) {
+export default function TemplateEditor({ adminPassword = '', templates, onTemplateUpdated, apiBase = '' }) {
   const [selectedTemplate, setSelectedTemplate] = useState(templates[0] || null);
   const [fields, setFields] = useState(selectedTemplate?.fields || []);
   const [selectedFieldIdx, setSelectedFieldIdx] = useState(0);
@@ -228,7 +228,10 @@ export default function TemplateEditor({ templates, onTemplateUpdated, apiBase =
     try {
       const res = await fetch(`${apiBase}/api/templates`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Password': adminPassword
+        },
         body: JSON.stringify(payload)
       });
       if (res.ok) {
@@ -306,7 +309,10 @@ export default function TemplateEditor({ templates, onTemplateUpdated, apiBase =
     try {
       const res = await fetch(`${apiBase}/api/test-print-pdf`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Password': adminPassword
+        },
         body: JSON.stringify(payload)
       });
 

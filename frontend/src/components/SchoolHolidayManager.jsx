@@ -61,6 +61,7 @@ function getDayOfWeekKorean(dateStr) {
 }
 
 export default function SchoolHolidayManager({
+  adminPassword = '',
   schoolHolidays = [],
   onHolidaysUpdated,
   apiBase = ''
@@ -97,7 +98,10 @@ export default function SchoolHolidayManager({
     try {
       const res = await fetch(`${apiBase}/api/school-holidays`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Password': adminPassword
+        },
         body: JSON.stringify(holidayPayload)
       });
 
@@ -124,7 +128,8 @@ export default function SchoolHolidayManager({
 
     try {
       const res = await fetch(`${apiBase}/api/school-holidays/${holidayId}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: { 'X-Admin-Password': adminPassword }
       });
 
       if (res.ok) {
@@ -145,7 +150,8 @@ export default function SchoolHolidayManager({
 
     try {
       const res = await fetch(`${apiBase}/api/school-holidays/reset`, {
-        method: 'POST'
+        method: 'POST',
+        headers: { 'X-Admin-Password': adminPassword }
       });
 
       if (res.ok) {

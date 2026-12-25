@@ -84,6 +84,17 @@ function doGet() {
   });
 }
 
+function constantTimeEquals_(a, b) {
+  const sa = String(a || '');
+  const sb = String(b || '');
+  if (!sa || !sb || sa.length !== sb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < sa.length; i++) {
+    diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
@@ -93,10 +104,11 @@ function doPost(e) {
 
     const expectedSecret = getEffectiveSecret_();
     const providedSecret = String(req.secret || '').trim();
-    if (expectedSecret && expectedSecret !== 'change-this-to-your-secret-token') {
-      if (providedSecret !== expectedSecret) {
-        return jsonOut_({ ok: false, error: '인증 토큰(API_SECRET)이 일치하지 않습니다.' });
-      }
+    if (!expectedSecret || expectedSecret === 'change-this-to-your-secret-token') {
+      return jsonOut_({ ok: false, error: 'Apps Script 서버에 유효한 API_SECRET이 설정되지 않았습니다.' });
+    }
+    if (!constantTimeEquals_(providedSecret, expectedSecret)) {
+      return jsonOut_({ ok: false, error: '인증 토큰(API_SECRET)이 일치하지 않습니다.' });
     }
 
     const action = String(req.action || '').trim();

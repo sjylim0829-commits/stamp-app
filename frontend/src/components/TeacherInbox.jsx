@@ -275,12 +275,32 @@ export default function TeacherInbox({
     }
   };
 
+  const handleOpenAuthenticatedPdf = async (subId, shouldDownload = false, targetFilename = 'Stamp_Document.pdf') => {
+    try {
+      const url = `${apiBase}/api/submissions/${encodeURIComponent(subId)}/pdf${shouldDownload ? '?download=true' : ''}`;
+      const res = await fetch(url, {
+        headers: { 'X-Admin-Password': adminPassword }
+      });
+      if (!res.ok) {
+        throw new Error(`PDF 열람 실패 (${res.status})`);
+      }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      if (shouldDownload) {
+        triggerDownloadUrl(blobUrl, targetFilename);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+      } else {
+        window.open(blobUrl, '_blank', 'noopener,noreferrer');
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      }
+    } catch (err) {
+      setSubmitError(err.message || 'PDF 문서를 불러오지 못했습니다.');
+    }
+  };
+
   const summary = detailRecord?.summary || null;
   const data = detailRecord?.data || {};
   const isAbsence = summary?.template_id?.includes('absence');
-  const currentPdfEndpoint = summary
-    ? `${apiBase}/api/submissions/${encodeURIComponent(summary.submission_id)}/pdf?pw=${encodeURIComponent(adminPassword)}`
-    : '';
 
   return (
     <div className="inbox-root">
@@ -454,15 +474,20 @@ export default function TeacherInbox({
                 </div>
 
                 <div className="detail-head-actions">
-                  <a href={currentPdfEndpoint} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
-                    <Eye size={14} /> PDF 보기
-                  </a>
-                  <a
-                    href={`${currentPdfEndpoint}&download=1`}
+                  <button
+                    type="button"
                     className="btn btn-secondary btn-sm"
+                    onClick={() => handleOpenAuthenticatedPdf(summary.submission_id, false, summary.filename)}
+                  >
+                    <Eye size={14} /> PDF 보기
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => handleOpenAuthenticatedPdf(summary.submission_id, true, summary.filename)}
                   >
                     <Download size={14} /> 다운로드
-                  </a>
+                  </button>
                   {summary.drive_url && (
                     <a href={summary.drive_url} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
                       <ExternalLink size={14} /> Drive
