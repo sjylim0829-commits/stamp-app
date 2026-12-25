@@ -32,3 +32,8 @@ Thumbs.db
 .idea/
 *INSTRUCTION*.md
 
+
+# Firebase
+.firebase/
+firebase-debug.log
+firebase-debug.*.log

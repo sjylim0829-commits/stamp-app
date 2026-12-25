@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "yeongseo-position-2027"
+  },
+  "targets": {
+    "yeongseo-position-2027": {
+      "hosting": {
+        "stampyeongseo": [
+          "stampyeongseo"
+        ]
+      }
+    }
+  }
+}

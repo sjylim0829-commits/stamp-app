@@ -1,0 +1,11 @@
+.git
+frontend
+node_modules
+__pycache__
+*.pyc
+.firebase
+analysis_result.json
+blocks_comparison.json
+pdf2_words.json
+spans_marked.json
+server/uploads/sample_form.pdf
